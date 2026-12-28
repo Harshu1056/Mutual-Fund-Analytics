@@ -1,0 +1,64 @@
+DAY 1 — DATA QUALITY SUMMARY REPORT
+Bluestock Fintech Mutual Fund Analytics Capstone
+Generated: 2026-12-28 15:52:41
+================================================================================
+Total datasets loaded : 10
+Total rows ingested   : 87,533
+NAV date range        : 2022-01-03 to 2026-05-29 (1,150 business days)
+Benchmark date range  : 2022-01-03 to 2026-05-29 (7 indices)
+Transactions range    : 2024-01-01 to 2025-05-30 (5,000 investors, 12 states)
+SIP Dec 2025 anchor   : Rs. 31,002 crore
+
+ROW COUNTS BY DATASET:
+  - 01_fund_master.csv                  40 rows x 15 cols | nulls= 0 | dups= 0
+  - 02_nav_history.csv              46,000 rows x  3 cols | nulls= 0 | dups= 0
+  - 03_aum_by_fund_house.csv            90 rows x  5 cols | nulls= 0 | dups= 0
+  - 04_monthly_sip_inflows.csv          48 rows x  6 cols | nulls=12 | dups= 0
+  - 05_category_inflows.csv            144 rows x  3 cols | nulls= 0 | dups= 0
+  - 06_industry_folio_count.csv         21 rows x  6 cols | nulls= 0 | dups= 0
+  - 07_scheme_performance.csv           40 rows x 19 cols | nulls= 0 | dups= 0
+  - 08_investor_transactions.csv    32,778 rows x 13 cols | nulls= 0 | dups= 0
+  - 09_portfolio_holdings.csv          322 rows x  8 cols | nulls= 0 | dups= 0
+  - 10_benchmark_indices.csv         8,050 rows x  3 cols | nulls= 0 | dups= 0
+
+ANOMALIES & NOTES:
+  - 04_monthly_sip_inflows.csv.yoy_growth_pct: 12 missing value(s) (25.0%).
+  Note: Missing yoy_growth_pct values for the first 12 months of 04_monthly_sip_inflows.csv are expected (no prior-year baseline).
+
+================================================================================
+FUND MASTER EXPLORATION (01_fund_master.csv)
+================================================================================
+Total schemes: 40
+Unique AMFI codes: 40 (min=100016, max=149324)
+AMFI code digit lengths: {6: 40}
+
+Fund Houses (10): Aditya Birla Sun Life MF, Axis Mutual Fund, DSP Mutual Fund, HDFC Mutual Fund, ICICI Prudential MF, Kotak Mahindra MF, Mirae Asset MF, Nippon India MF, SBI Mutual Fund, UTI Mutual Fund
+Categories (2): Debt, Equity
+Sub-Categories (12): ELSS, Flexi Cap, Gilt, Index, Index/ETF, Large & Mid Cap, Large Cap, Liquid, Mid Cap, Short Duration, Small Cap, Value
+Plans (2): Direct, Regular
+Risk Categories (5): High, Low, Moderate, Moderately High, Very High
+SEBI Category Codes (9): DC01, DC02, EC01, EC02, EC03, EC04, EC05, EC06, EI01
+Benchmarks (10): BSE 250 SmallCap TRI, CRISIL Dynamic Gilt Index, CRISIL Liquid Fund AI Index, CRISIL Short Term Bond Index, NIFTY 100 TRI, NIFTY 50 TRI, NIFTY 500 TRI, NIFTY Large Midcap 250 TRI, NIFTY Midcap 150 TRI, NIFTY Midcap 50 TRI
+
+================================================================================
+AMFI CODE VALIDATION
+================================================================================
+Master schemes in 01_fund_master.csv: 40
+[PASS] 02_nav_history.csv: 40 unique codes | missing_from_table=0 | unknown_codes=0
+[PASS] 07_scheme_performance.csv: 40 unique codes | missing_from_table=0 | unknown_codes=0
+[PASS] 08_investor_transactions.csv: 40 unique codes | missing_from_table=0 | unknown_codes=0
+[PASS (subset)] 09_portfolio_holdings.csv: 34 unique codes | missing_from_table=6 | unknown_codes=0
+         Missing codes: 100025, 101208, 118636, 119120, 120507, 120844
+
+================================================================================
+LIVE mfapi.in API VERIFICATION (6 SCHEMES)
+================================================================================
+[OK] 125497 -> 3,234 rows (2013-11-18 to 2026-12-24) | Latest NAV=212.1983 | API Name='SBI SMALL CAP FUND - Direct Plan - Growth' (PDF label: HDFC Top 100 Direct)
+[OK] 119551 -> 3,377 rows (2013-01-02 to 2026-12-24) | Latest NAV=107.5772 | API Name='Aditya Birla Sun Life Banking & PSU Debt Fund - Direct Plan - IDCW-Re-investment' (PDF label: SBI Bluechip)
+[OK] 120503 -> 3,449 rows (2013-01-02 to 2026-12-24) | Latest NAV=118.0638 | API Name='Axis ELSS- Tax Saver Fund - Direct Plan - Growth Option' (PDF label: ICICI Bluechip)
+[OK] 118632 -> 3,440 rows (2013-01-02 to 2026-12-24) | Latest NAV=105.9344 | API Name='Nippon India Large Cap Fund - Direct Plan - Growth Option' (MATCHES PDF label)
+[OK] 119092 -> 3,706 rows (2012-12-31 to 2026-12-24) | Latest NAV=6408.2410 | API Name='HDFC Money Market Fund - Direct Plan - Growth Option' (PDF label: Axis Bluechip)
+[OK] 120841 -> 3,443 rows (2013-01-07 to 2026-12-24) | Latest NAV=237.9477 | API Name='Quant Mid Cap Fund - Direct Plan - Growth Option' (PDF label: Kotak Bluechip)
+
+Note: 5 of the 6 AMFI codes listed in the capstone brief map to different schemes
+on the live mfapi.in endpoint (only 118632 matches). Documented for transparency.

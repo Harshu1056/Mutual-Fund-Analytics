@@ -1,0 +1,140 @@
+DAY 2 — 10 ANALYTICAL SQL QUERY RESULTS
+Database: db/bluestock_mf.db
+================================================================================
+
+Q1: Top 5 funds by AUM (with fund house, category, plan, 3Y return, Sharpe)
+--------------------------------------------------------------------------------
+amfi_code                                           scheme_name        fund_house        category    plan  aum_crore  return_3yr_pct  sharpe_ratio
+   148568 Mirae Asset Emerging Bluechip Fund - Regular - Growth    Mirae Asset MF Large & Mid Cap Regular    49046.0           14.56          0.91
+   120842         Kotak Emerging Equity Fund - Regular - Growth Kotak Mahindra MF         Mid Cap Regular    47469.0           18.23          0.96
+   118634        Nippon India Small Cap Fund - Regular - Growth   Nippon India MF       Small Cap Regular    43630.0           20.15          0.81
+   149322            DSP Top 100 Equity Fund - Regular - Growth   DSP Mutual Fund       Large Cap Regular    41828.0           12.82          0.92
+   102886                   UTI Mid Cap Fund - Regular - Growth   UTI Mutual Fund         Mid Cap Regular    41728.0           15.61          0.82
+
+Q2: Average NAV per month across all schemes (latest 12 months shown)
+--------------------------------------------------------------------------------
+year_month  num_schemes  avg_nav_inr  min_nav_inr  max_nav_inr
+   2026-05           40       357.04        31.67      4268.55
+   2026-04           40       355.03        31.67      4236.79
+   2026-03           40       347.19        31.29      4212.87
+   2026-02           40       342.08        31.59      4195.37
+   2026-01           40       337.12        31.97      4167.75
+   2025-12           40       331.73        32.29      4148.66
+   2025-11           40       325.68        31.88      4121.10
+   2025-10           40       321.45        31.43      4092.85
+   2025-09           40       316.13        30.98      4066.30
+   2025-08           40       313.18        31.50      4040.77
+   2025-07           40       309.73        30.79      4028.97
+   2025-06           40       306.88        30.76      4000.12
+
+Q3: Monthly SIP inflow YoY growth (computed via LAG window function)
+--------------------------------------------------------------------------------
+  month  sip_inflow_crore  prev_year_sip_crore  computed_yoy_pct  source_yoy_pct
+2025-12           31002.0              26459.0             17.17           17.17
+2025-11           30200.0              25320.0             19.27           19.27
+2025-10           29529.0              25323.0             16.61           16.61
+2025-09           29361.0              24509.0             19.80           19.80
+2025-08           28265.0              23547.0             20.04           20.04
+2025-07           28464.0              23332.0             22.00           22.00
+2025-06           27274.0              21262.0             28.28           28.28
+2025-05           26688.0              21262.0             25.52           25.52
+2025-04           26632.0              20371.0             30.73           30.73
+2025-03           25926.0              20371.0             27.27           27.27
+2025-02           25999.0              19187.0             35.50           35.50
+2025-01           26400.0              18838.0             40.14           40.14
+
+Q4: Investor transactions summary by state (count, total INR, avg ticket, share %)
+--------------------------------------------------------------------------------
+         state  tx_count  unique_investors  total_amount_crore  avg_amount_inr  share_pct
+        Punjab      2965               441               31.58       106502.68       8.97
+    Tamil Nadu      2806               425               31.52       112322.61       8.95
+Madhya Pradesh      2931               441               30.83       105190.21       8.75
+     Rajasthan      2577               413               29.86       115888.95       8.48
+       Gujarat      2780               433               29.84       107323.36       8.47
+   West Bengal      2748               422               29.72       108145.02       8.44
+     Telangana      2718               410               29.02       106776.78       8.24
+         Delhi      2677               421               28.96       108193.28       8.22
+ Uttar Pradesh      2695               422               28.54       105888.26       8.10
+       Haryana      2736               400               27.96       102205.54       7.94
+     Karnataka      2621               387               27.38       104446.23       7.77
+   Maharashtra      2524               385               26.95       106780.30       7.65
+
+Q5: Low-cost funds with expense ratio < 1.0% (ranked by 3Y return)
+--------------------------------------------------------------------------------
+amfi_code                                          scheme_name               fund_house   sub_category    plan  expense_ratio_pct  return_3yr_pct  sharpe_ratio
+   119599            SBI Small Cap Fund - Direct Plan - Growth          SBI Mutual Fund      Small Cap  Direct               0.72           23.14          0.93
+   125498    HDFC Mid-Cap Opportunities Fund - Direct - Growth         HDFC Mutual Fund        Mid Cap  Direct               0.78           15.29          0.80
+   120504            ICICI Pru Bluechip Fund - Direct - Growth      ICICI Prudential MF      Large Cap  Direct               0.80           14.41          1.03
+   125497             HDFC Top 100 Fund - Direct Plan - Growth         HDFC Mutual Fund      Large Cap  Direct               0.92           13.38          0.96
+   118633        Nippon India Large Cap Fund - Direct - Growth          Nippon India MF      Large Cap  Direct               0.72           12.33          0.88
+   119093                 Axis Bluechip Fund - Direct - Growth         Axis Mutual Fund      Large Cap  Direct               0.75           12.14          0.87
+   118635                       Nippon India ETF Nifty 50 BeES          Nippon India MF      Index/ETF  Direct               0.89           11.77          0.91
+   119552             SBI Bluechip Fund - Direct Plan - Growth          SBI Mutual Fund      Large Cap  Direct               0.66           11.30          0.81
+   120507             ICICI Pru Liquid Fund - Regular - Growth      ICICI Prudential MF         Liquid Regular               0.74            7.68          7.68
+   100025         HDFC Short Term Debt Fund - Regular - Growth         HDFC Mutual Fund Short Duration Regular               0.56            7.37          1.84
+   120844                 Kotak Liquid Fund - Regular - Growth        Kotak Mahindra MF         Liquid Regular               0.60            6.18          6.18
+   119120         SBI Magnum Gilt Fund - Regular Plan - Growth          SBI Mutual Fund           Gilt Regular               0.77            6.07          1.52
+   118636 Nippon India Gilt Securities Fund - Regular - Growth          Nippon India MF           Gilt Regular               0.55            5.31          1.33
+   101208                  ABSL Liquid Fund - Regular - Growth Aditya Birla Sun Life MF         Liquid Regular               0.79            5.14          5.14
+
+Q6: Top 5 AMCs by latest snapshot AUM and market share % (CTE + window)
+--------------------------------------------------------------------------------
+      date          fund_house  aum_lakh_crore  num_schemes  top10_share_pct
+2025-12-31     SBI Mutual Fund           12.50          186            19.92
+2025-12-31 ICICI Prudential MF           10.74          216            17.12
+2025-12-31    HDFC Mutual Fund            9.30          195            14.82
+2025-12-31     Nippon India MF            7.00          177            11.16
+2025-12-31   Kotak Mahindra MF            5.80          168             9.24
+
+Q7: Transaction type split (SIP / Lumpsum / Redemption) by city tier (T30 vs B30)
+--------------------------------------------------------------------------------
+city_tier transaction_type  tx_count  total_amount_crore  avg_amount_inr
+      B30              SIP      6593                7.23        10966.91
+      B30          Lumpsum      2751               70.55       256457.03
+      B30       Redemption      1715               42.45       247526.22
+      T30              SIP     13123               14.49        11043.86
+      T30          Lumpsum      5344              135.43       253425.93
+      T30       Redemption      3252               82.00       252158.06
+
+Q8: Investor behavior by age group (unique investors, SIP count, avg SIP amount)
+--------------------------------------------------------------------------------
+age_group  unique_investors  sip_tx_count  avg_sip_inr  total_volume_crore  avg_income_lakh
+    18-25               753          2949     10953.07               53.16             5.45
+    26-35              2033          8063     10986.90              145.16            15.61
+    36-45              1237          4926     10885.76               87.16            35.94
+    46-55               589          2300     11136.76               40.54            57.83
+      56+               388          1478     11574.92               26.13            44.46
+
+Q9: Top sectors across equity portfolio holdings (concentration analysis)
+--------------------------------------------------------------------------------
+        sector  schemes_holding  unique_stocks  avg_weight_pct  total_market_value_cr
+       Banking               30              6           10.87               62840.29
+            IT               27              4           11.39               38477.11
+        Pharma               22              4           10.72               34606.10
+    Automobile               26              3            9.81               34296.97
+     Utilities               19              2           11.06               25108.63
+Infrastructure               18              2            8.73               22433.39
+          FMCG               19              2           10.91               21151.15
+       Telecom               15              1            9.71               16051.45
+        Energy               13              1            9.07               15286.54
+   Diversified               14              1           12.09               13897.79
+        Cement               12              1            8.75               11611.97
+        Paints               10              1            8.99               10612.07
+Consumer Goods                9              1           14.18                9859.70
+          NBFC               11              1           10.83                8615.46
+
+Q10: Best risk-adjusted fund (highest Sharpe ratio) in each sub-category
+--------------------------------------------------------------------------------
+   sub_category amfi_code                                           scheme_name          fund_house    plan  sharpe_ratio  return_3yr_pct  max_drawdown_pct
+         Liquid    120507              ICICI Pru Liquid Fund - Regular - Growth ICICI Prudential MF Regular          7.68            7.68             -2.62
+ Short Duration    100025          HDFC Short Term Debt Fund - Regular - Growth    HDFC Mutual Fund Regular          1.84            7.37             -6.01
+           Gilt    119120          SBI Magnum Gilt Fund - Regular Plan - Growth     SBI Mutual Fund Regular          1.52            6.07             -2.30
+      Large Cap    100016             HDFC Top 100 Fund - Regular Plan - Growth    HDFC Mutual Fund Regular          1.06           14.84            -17.41
+      Flexi Cap    120843                Kotak Flexicap Fund - Regular - Growth   Kotak Mahindra MF Regular          0.98           15.65            -19.50
+          Value    120506     ICICI Pru Value Discovery Fund - Regular - Growth ICICI Prudential MF Regular          0.98           14.76            -21.89
+        Mid Cap    120842         Kotak Emerging Equity Fund - Regular - Growth   Kotak Mahindra MF Regular          0.96           18.23            -21.92
+      Small Cap    119598            SBI Small Cap Fund - Regular Plan - Growth     SBI Mutual Fund Regular          0.94           23.39            -13.35
+          Index    102885            UTI Nifty 50 Index Fund - Regular - Growth     UTI Mutual Fund Regular          0.93           12.10            -24.42
+      Index/ETF    118635                        Nippon India ETF Nifty 50 BeES     Nippon India MF  Direct          0.91           11.77            -26.75
+Large & Mid Cap    148568 Mirae Asset Emerging Bluechip Fund - Regular - Growth      Mirae Asset MF Regular          0.91           14.56            -33.15
+           ELSS    148569         Mirae Asset Tax Saver Fund - Regular - Growth      Mirae Asset MF Regular          0.80           13.58            -22.62

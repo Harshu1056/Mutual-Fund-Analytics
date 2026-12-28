@@ -5,7 +5,7 @@
 ---
 
 ## Step 1 — Load Data (8+ Tables)
-Open **Power BI Desktop → Get Data → Text/CSV** (or **ODBC → SQLite** pointing to `db/bluestock_mf.db`) and load from `data/processed/`:
+Open **Power BI Desktop → Get Data → Text/CSV** (or **ODBC → SQLite** pointing to `data/db/bluestock_mf.db`) and load from `data/processed/`:
 1. `01_fund_master.csv` *(dim_fund)*
 2. `02_nav_history.csv` *(fact_nav)*
 3. `03_aum_by_fund_house.csv` *(fact_aum)*

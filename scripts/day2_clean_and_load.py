@@ -28,7 +28,7 @@ from sqlalchemy import create_engine, text
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
-DB_PATH = PROJECT_ROOT / "db" / "bluestock_mf.db"
+DB_PATH = PROJECT_ROOT / "data" / "db" / "bluestock_mf.db"
 SCHEMA_PATH = PROJECT_ROOT / "sql" / "schema.sql"
 QUERIES_PATH = PROJECT_ROOT / "sql" / "queries.sql"
 REPORTS_DIR = PROJECT_ROOT / "reports"

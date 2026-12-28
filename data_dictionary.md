@@ -1,6 +1,6 @@
 # Data Dictionary — Bluestock Fintech Mutual Fund Analytics Platform
 
-All monetary columns carry explicit units (`_crore`, `_lakh_crore`, `_inr`, `_lakh`). All tables live in `db/bluestock_mf.db` (SQLite) and mirror cleaned CSVs in `data/processed/`.
+All monetary columns carry explicit units (`_crore`, `_lakh_crore`, `_inr`, `_lakh`). All tables live in `data/db/bluestock_mf.db` (SQLite) and mirror cleaned CSVs in `data/processed/`.
 
 ---
 

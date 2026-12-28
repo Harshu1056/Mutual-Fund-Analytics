@@ -209,13 +209,43 @@ div[data-testid="stSidebar"] {
     background: linear-gradient(180deg, #0F172A 0%, #1E293B 100%);
 }
 
-div[data-testid="stSidebar"] * {
+div[data-testid="stSidebar"] h2,
+div[data-testid="stSidebar"] label,
+div[data-testid="stSidebar"] .stMarkdown p,
+div[data-testid="stSidebar"] .stCaption,
+div[data-testid="stSidebar"] div[role="radiogroup"] label p {
     color: #F1F5F9 !important;
 }
 
-div[data-testid="stSidebar"] .stMultiSelect span[data-baseweb="tag"] {
+div[data-testid="stSidebar"] div[data-baseweb="select"] > div {
+    background-color: #1E293B !important;
+    border-color: #334155 !important;
+    color: #F8FAFC !important;
+}
+
+div[data-testid="stSidebar"] span[data-baseweb="tag"] {
     background-color: #0EA5E9 !important;
     color: #FFFFFF !important;
+}
+
+div[data-testid="stSidebar"] span[data-baseweb="tag"] span {
+    color: #FFFFFF !important;
+}
+
+section.main .block-container {
+    padding-top: 1.4rem;
+    padding-bottom: 2.2rem;
+    animation: fadeInUp 0.45s ease both;
+}
+
+.stTabs [data-baseweb="tab-list"] {
+    gap: 8px;
+}
+
+.stDataFrame {
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
 </style>
 """
@@ -358,7 +388,7 @@ def main() -> None:
             )
             fig_race.update_traces(texttemplate="₹%{text:.2f}L Cr", textposition="outside")
             fig_race.update_layout(yaxis={"categoryorder": "total ascending"})
-            st.plotly_chart(style_fig(fig_race, "▶ Animated AUM Race by AMC (2022 → 2025)", height=450), use_container_width=True)
+            st.plotly_chart(style_fig(fig_race, "▶ Animated AUM Race by AMC (2022 → 2025)", height=450), width="stretch")
 
         with col2:
             fol = data["folios"].copy()
@@ -366,7 +396,7 @@ def main() -> None:
             fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["total_folios_crore"], name="Total Folios", fill="tozeroy", fillcolor="rgba(14,165,233,0.12)", line=dict(color=BLUE, width=3)))
             fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["equity_folios_crore"], name="Equity", line=dict(color=EMERALD, width=2.2)))
             fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["debt_folios_crore"], name="Debt", line=dict(color=INDIGO, width=2.0)))
-            st.plotly_chart(style_fig(fig_fol, "Industry Folio Expansion (13.26 Cr → 26.12 Cr)", height=450), use_container_width=True)
+            st.plotly_chart(style_fig(fig_fol, "Industry Folio Expansion (13.26 Cr → 26.12 Cr)", height=450), width="stretch")
 
     # -----------------------------------------------------------------------
     # PAGE 2: FUND PERFORMANCE & RISK
@@ -400,7 +430,7 @@ def main() -> None:
             if not sc_f.empty:
                 fig_sc.add_vline(x=sc_f["cagr_3yr_pct"].mean(), line_dash="dash", line_color="#94A3B8", annotation_text="Avg Return")
                 fig_sc.add_hline(y=sc_f["ann_volatility_pct"].mean(), line_dash="dash", line_color="#94A3B8", annotation_text="Avg Risk")
-            st.plotly_chart(style_fig(fig_sc, "Risk vs Return Quadrant (Bubble = AUM)", height=430), use_container_width=True)
+            st.plotly_chart(style_fig(fig_sc, "Risk vs Return Quadrant (Bubble = AUM)", height=430), width="stretch")
 
         with c2:
             if not sc_f.empty:
@@ -414,7 +444,7 @@ def main() -> None:
                     bs = data["bm"][data["bm"]["index_name"] == b_name].sort_values("date").tail(756).copy()
                     bs["idx"] = bs["close_value"] / bs["close_value"].iloc[0] * 100
                     fig_l.add_trace(go.Scatter(x=bs["date"], y=bs["idx"], name=b_lbl, line=dict(color=col, width=2, dash=dash)))
-                st.plotly_chart(style_fig(fig_l, "3-Year Normalized Growth (₹100 Invested)", height=365), use_container_width=True)
+                st.plotly_chart(style_fig(fig_l, "3-Year Normalized Growth (₹100 Invested)", height=365), width="stretch")
 
         with st.expander("📘 Quick Plain-English Metrics Glossary (Great for Q&A / Lectures)"):
             st.markdown(
@@ -428,7 +458,7 @@ def main() -> None:
         st.subheader("Composite Fund Scorecard (0–100)")
         st.dataframe(
             sc_f[["overall_rank", "scheme_name", "sub_category", "plan", "cagr_3yr_pct", "sharpe_ratio", "alpha_annual_pct", "expense_ratio_pct", "max_drawdown_pct", "composite_score"]],
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
             column_config={
                 "composite_score": st.column_config.ProgressColumn("Composite Score", format="%.1f", min_value=0, max_value=100),
@@ -475,27 +505,27 @@ def main() -> None:
             st_vol["crore"] = st_vol["amount_inr"] / 1e7
             st_vol = st_vol.sort_values("crore", ascending=True)
             fig_st = px.bar(st_vol, x="crore", y="state", orientation="h", color="crore", color_continuous_scale="Tealgrn", labels={"crore": "Volume (₹ Cr)", "state": ""})
-            st.plotly_chart(style_fig(fig_st, "Total Transaction Volume by State (₹ Cr)"), use_container_width=True)
+            st.plotly_chart(style_fig(fig_st, "Total Transaction Volume by State (₹ Cr)"), width="stretch")
         with col2:
             cnt = tx_f["transaction_type"].value_counts().reset_index()
             cnt.columns = ["type", "count"]
             fig_donut = px.pie(cnt, names="type", values="count", hole=0.52, color_discrete_sequence=[BLUE, EMERALD, ROSE])
             fig_donut.update_traces(textposition="outside", textinfo="percent+label")
-            st.plotly_chart(style_fig(fig_donut, "Transaction Split: SIP vs Lumpsum vs Redemption"), use_container_width=True)
+            st.plotly_chart(style_fig(fig_donut, "Transaction Split: SIP vs Lumpsum vs Redemption"), width="stretch")
 
         col3, col4 = st.columns(2)
         with col3:
             sip_age = tx_f[tx_f["transaction_type"] == "SIP"].groupby("age_group", as_index=False)["amount_inr"].mean()
             fig_age = px.bar(sip_age, x="age_group", y="amount_inr", text="amount_inr", color="age_group", color_discrete_sequence=[INDIGO, BLUE, EMERALD, AMBER, SLATE])
             fig_age.update_traces(texttemplate="₹%{text:,.0f}", textposition="outside")
-            st.plotly_chart(style_fig(fig_age, "Average SIP Ticket Size (₹) by Age Group"), use_container_width=True)
+            st.plotly_chart(style_fig(fig_age, "Average SIP Ticket Size (₹) by Age Group"), width="stretch")
         with col4:
             tx_m = tx_f.copy()
             tx_m["ym"] = tx_m["transaction_date"].dt.to_period("M").astype(str)
             mvol = tx_m.groupby("ym", as_index=False)["amount_inr"].sum()
             mvol["crore"] = mvol["amount_inr"] / 1e7
             fig_mv = px.area(mvol, x="ym", y="crore", markers=True, color_discrete_sequence=[EMERALD])
-            st.plotly_chart(style_fig(fig_mv, "Monthly Transaction Volume Trend (₹ Cr)"), use_container_width=True)
+            st.plotly_chart(style_fig(fig_mv, "Monthly Transaction Volume Trend (₹ Cr)"), width="stretch")
 
     # -----------------------------------------------------------------------
     # PAGE 4: SIP & MARKET TRENDS
@@ -527,18 +557,18 @@ def main() -> None:
         fig_dual.add_trace(go.Bar(x=merged["month"], y=merged["sip_inflow_crore"], name="SIP Inflow (₹ Cr)", marker_color=BLUE, opacity=0.88))
         fig_dual.add_trace(go.Scatter(x=merged["month"], y=merged["close_value"], name="NIFTY 50 Avg", yaxis="y2", line=dict(color=NAVY, width=2.8)))
         fig_dual.update_layout(yaxis=dict(title="SIP Inflow (₹ Cr)"), yaxis2=dict(title="NIFTY 50 Level", overlaying="y", side="right"))
-        st.plotly_chart(style_fig(fig_dual, "Monthly SIP Inflows (Bars) vs NIFTY 50 (Line) — Jan 2022 to Dec 2025", height=420), use_container_width=True)
+        st.plotly_chart(style_fig(fig_dual, "Monthly SIP Inflows (Bars) vs NIFTY 50 (Line) — Jan 2022 to Dec 2025", height=420), width="stretch")
 
         c1, c2 = st.columns([1.2, 1])
         with c1:
             piv = cf.pivot(index="category", columns="month", values="net_inflow_crore")
             fig_h = px.imshow(piv, color_continuous_scale="RdYlGn", aspect="auto", labels=dict(color="₹ Cr"))
-            st.plotly_chart(style_fig(fig_h, "Category Net Inflow Heatmap (FY 2024–25)", height=400), use_container_width=True)
+            st.plotly_chart(style_fig(fig_h, "Category Net Inflow Heatmap (FY 2024–25)", height=400), width="stretch")
         with c2:
             top5 = cf.groupby("category", as_index=False)["net_inflow_crore"].sum().sort_values("net_inflow_crore", ascending=False).head(5).sort_values("net_inflow_crore", ascending=True)
             fig_t5 = px.bar(top5, x="net_inflow_crore", y="category", orientation="h", text="net_inflow_crore", color_discrete_sequence=[EMERALD])
             fig_t5.update_traces(texttemplate="₹%{text:,.0f} Cr", textposition="outside")
-            st.plotly_chart(style_fig(fig_t5, "Top 5 Categories by Net Inflow (FY25)", height=400), use_container_width=True)
+            st.plotly_chart(style_fig(fig_t5, "Top 5 Categories by Net Inflow (FY25)", height=400), width="stretch")
 
     # -----------------------------------------------------------------------
     # PAGE 5: INTERACTIVE RECOMMENDER & RISK LAB
@@ -585,7 +615,7 @@ def main() -> None:
             fig_v.add_trace(go.Bar(name="VaR 95% (Daily Loss %)", y=vr["short"], x=vr["var_95_daily_pct"].abs(), orientation="h", marker_color=BLUE))
             fig_v.add_trace(go.Bar(name="CVaR 95% (Tail Avg %)", y=vr["short"], x=vr["cvar_95_daily_pct"].abs(), orientation="h", marker_color=ROSE))
             fig_v.update_layout(barmode="group", yaxis={"categoryorder": "total ascending"})
-            st.plotly_chart(style_fig(fig_v, "Top 12 Highest Tail-Risk Funds (VaR vs CVaR 95%)", height=430), use_container_width=True)
+            st.plotly_chart(style_fig(fig_v, "Top 12 Highest Tail-Risk Funds (VaR vs CVaR 95%)", height=430), width="stretch")
         with c2:
             hhi = data["hhi"].head(12).copy()
             hhi["short"] = hhi["scheme_name"].str.split(" - ").str[0]
@@ -596,7 +626,7 @@ def main() -> None:
             )
             fig_hhi.add_vline(x=2500, line_dash="dash", line_color=ROSE, annotation_text="High Risk (2500)")
             fig_hhi.update_layout(yaxis={"categoryorder": "total ascending"})
-            st.plotly_chart(style_fig(fig_hhi, "Sector Concentration Risk (HHI Score — Top 12)", height=430), use_container_width=True)
+            st.plotly_chart(style_fig(fig_hhi, "Sector Concentration Risk (HHI Score — Top 12)", height=430), width="stretch")
 
 
 if __name__ == "__main__":

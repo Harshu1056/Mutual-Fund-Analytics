@@ -1,9 +1,8 @@
-"""Bluestock Fintech — Animated, Lecture-Ready Mutual Fund Analytics Dashboard.
+"""Bluestock Fintech — Animated Mutual Fund Analytics Dashboard.
 
 Interactive 5-page Streamlit + Plotly web application featuring:
   - Smooth CSS entrance animations, animated gradient hero banner & hover KPI cards
   - Built-in Plotly play/pause animated charts (AMC AUM Race 2022–2025)
-  - Plain-English "Presenter / Lecture Mode" callout cards explaining every metric
   - Interactive slicers, risk-return quadrants, progress-bar scorecards & tooltips
   - Live Risk-Appetite Fund Recommender & VaR / Sector HHI Risk Lab
 
@@ -174,22 +173,6 @@ html, body, [class*="css"] {
     margin-top: 0.35rem;
 }
 
-.lecture-box {
-    background: linear-gradient(135deg, #F0F9FF 0%, #ECFDF5 100%);
-    border-left: 5px solid #0EA5E9;
-    border-radius: 10px;
-    padding: 0.9rem 1.15rem;
-    margin: 0.6rem 0 1.1rem 0;
-    animation: fadeInUp 0.65s ease both;
-    font-size: 0.9rem;
-    color: #0F172A;
-    line-height: 1.5;
-}
-
-.lecture-box b {
-    color: #0369A1;
-}
-
 .rec-card {
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
@@ -275,14 +258,6 @@ def kpi_card(label: str, value: str, delta: str, accent: str, delay_ms: int = 0)
     """
 
 
-def lecture_note(title: str, message: str, show: bool) -> None:
-    if show:
-        st.markdown(
-            f'<div class="lecture-box"><b>🎤 {title}:</b> {message}</div>',
-            unsafe_allow_html=True,
-        )
-
-
 def style_fig(fig: go.Figure, title: str, height: int = 410) -> go.Figure:
     fig.update_layout(
         title=dict(text=title, font=dict(size=15, color=NAVY, family="Inter")),
@@ -342,7 +317,6 @@ def main() -> None:
             "🤖 5 · Recommender & Risk Lab",
         ],
     )
-    lecture_mode = st.sidebar.toggle("🎤 Lecture / Presenter Mode", value=True, help="Shows plain-English talking points under every section.")
     st.sidebar.markdown("---")
 
     # -----------------------------------------------------------------------
@@ -363,12 +337,6 @@ def main() -> None:
         c2.markdown(kpi_card("Monthly SIP Inflow", "₹31,002 Cr", "▲ +17.17% YoY Milestone", EMERALD, 90), unsafe_allow_html=True)
         c3.markdown(kpi_card("Total Investor Folios", "26.12 Cr", "▲ +97% vs Jan 2022 (13.26 Cr)", INDIGO, 180), unsafe_allow_html=True)
         c4.markdown(kpi_card("Active MF Schemes", "1,908", "40 Flagship Schemes Tracked", AMBER, 270), unsafe_allow_html=True)
-
-        lecture_note(
-            "How to explain this page",
-            "Start with the big picture: India's mutual fund industry nearly doubled in folio count in just 4 years while SIPs crossed ₹31,002 Cr/month. Click the <b>▶ Play button</b> below to animate how SBI, ICICI Pru, and HDFC expanded their AUM from 2022 to 2025.",
-            lecture_mode,
-        )
 
         col1, col2 = st.columns([1.25, 1])
         with col1:
@@ -412,12 +380,6 @@ def main() -> None:
         sel_plan = st.sidebar.multiselect("Plan", sorted(sc["plan"].unique()), default=sorted(sc["plan"].unique()))
         sc_f = sc[sc["fund_house"].isin(sel_amc) & sc["category"].isin(sel_cat) & sc["plan"].isin(sel_plan)]
 
-        lecture_note(
-            "How to explain the Risk-Return Scatter",
-            "Point to the <b>bottom-right quadrant</b> (High Return, Low Volatility) — those are the dream funds! Bubbles are sized by AUM so you can instantly compare fund scale alongside risk. Use the dropdown on the right to pit any fund directly against NIFTY 50 & NIFTY 100.",
-            lecture_mode,
-        )
-
         c1, c2 = st.columns(2)
         with c1:
             fig_sc = px.scatter(
@@ -446,7 +408,7 @@ def main() -> None:
                     fig_l.add_trace(go.Scatter(x=bs["date"], y=bs["idx"], name=b_lbl, line=dict(color=col, width=2, dash=dash)))
                 st.plotly_chart(style_fig(fig_l, "3-Year Normalized Growth (₹100 Invested)", height=365), width="stretch")
 
-        with st.expander("📘 Quick Plain-English Metrics Glossary (Great for Q&A / Lectures)"):
+        with st.expander("📘 Quick Plain-English Metrics Glossary"):
             st.markdown(
                 "- **CAGR (3Y):** Smooth yearly growth rate over the past 3 years.\n"
                 "- **Sharpe Ratio:** Extra return earned per unit of total risk (`Rf = 6.5%`). Higher is better (`> 1.0` is strong).\n"
@@ -493,12 +455,6 @@ def main() -> None:
         c3.markdown(kpi_card("SIP Order Share", f"{sip_pct:.1f}%", "Habitual monthly investing", INDIGO, 180), unsafe_allow_html=True)
         c4.markdown(kpi_card("KYC Verified", f"{kyc_pct:.1f}%", "Remaining = onboarding focus", AMBER, 270), unsafe_allow_html=True)
 
-        lecture_note(
-            "Key Story to Highlight",
-            "<b>SIPs dominate order frequency</b> (habitual retail investing), while <b>Lumpsums carry larger rupee tickets</b>. Try toggling <code>T30</code> vs <code>B30</code> in the sidebar to show how Tier-2/3 cities participate alongside metro hubs!",
-            lecture_mode,
-        )
-
         col1, col2 = st.columns(2)
         with col1:
             st_vol = tx_f.groupby("state", as_index=False)["amount_inr"].sum()
@@ -542,12 +498,6 @@ def main() -> None:
         sel_cats = st.sidebar.multiselect("Fund Categories", sorted(cat_flow["category"].unique()), default=sorted(cat_flow["category"].unique()))
         cf = cat_flow[cat_flow["category"].isin(sel_cats)]
 
-        lecture_note(
-            "Why this chart is unforgettable",
-            "Even when <b>NIFTY 50</b> dipped or moved sideways in late 2024–2025, <b>monthly SIP inflows kept climbing straight to ₹31,002 Cr</b>! That proves retail investors in India are now practicing disciplined rupee-cost averaging instead of panic-selling.",
-            lecture_mode,
-        )
-
         n50 = bm[bm["index_name"] == "NIFTY50"].copy()
         n50["month"] = n50["date"].dt.strftime("%Y-%m")
         n50_m = n50.groupby("month", as_index=False)["close_value"].mean()
@@ -579,12 +529,6 @@ def main() -> None:
             "Live rule-based recommendations by risk appetite, Historical VaR (95%) tail risk & Sector HHI concentration check.",
             badge="INTERACTIVE DEMO · LIVE RECOMMENDER",
         )
-        lecture_note(
-            "Try this live during your demo!",
-            "Ask your audience: <i>'Are you a Low, Moderate, or High risk investor?'</i> — pick their answer below to instantly surface the <b>Top 3 funds by Sharpe Ratio</b> along with their 3Y CAGR, Max Drawdown, and composite score.",
-            lecture_mode,
-        )
-
         risk_choice = st.radio("Select Investor Risk Appetite:", ["Low", "Moderate", "High"], horizontal=True, index=1)
         recs = recommend_funds(risk_choice, top_n=3)
 

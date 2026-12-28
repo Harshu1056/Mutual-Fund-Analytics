@@ -80,6 +80,15 @@ Mutual-Fund-Analytics/
 
 ## Quickstart
 
+### One-Click Start (Windows)
+Double-click **`START_PROJECT.bat`** (or run `python run_project.py` on any OS). It automatically runs the entire ETL pipeline, rebuilds `db/bluestock_mf.db`, recomputes all metrics & charts, and launches the interactive 4-page Streamlit dashboard in your browser.
+
+```bash
+python run_project.py                  # Full pipeline + launch dashboard
+python run_project.py --skip-ui        # Full pipeline only (no browser)
+python run_project.py --with-live-api  # Also refresh live NAVs from api.mfapi.in
+```
+
 ### 1. Install Dependencies
 ```bash
 pip install -r requirements.txt

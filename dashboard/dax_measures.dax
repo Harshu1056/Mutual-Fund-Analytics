@@ -1,0 +1,95 @@
+// ============================================================================
+// Bluestock Fintech MF Analytics Dashboard — DAX Measures
+// Copy these into a dedicated "_Measures" table in Power BI Desktop.
+// ============================================================================
+
+// --- Page 1: Industry Overview KPIs ---
+Total Industry AUM (L Cr) = 81.00
+
+Latest Top-10 AMC AUM (L Cr) =
+VAR MaxDate = MAX('03_aum_by_fund_house'[date])
+RETURN
+CALCULATE(
+    SUM('03_aum_by_fund_house'[aum_lakh_crore]),
+    '03_aum_by_fund_house'[date] = MaxDate
+)
+
+Latest SIP Inflow (Cr) =
+VAR MaxMonth = MAX('04_monthly_sip_inflows'[month])
+RETURN
+CALCULATE(
+    SUM('04_monthly_sip_inflows'[sip_inflow_crore]),
+    '04_monthly_sip_inflows'[month] = MaxMonth
+)
+
+Latest Active SIP Accounts (Cr) =
+VAR MaxMonth = MAX('04_monthly_sip_inflows'[month])
+RETURN
+CALCULATE(
+    MAX('04_monthly_sip_inflows'[active_sip_accounts_crore]),
+    '04_monthly_sip_inflows'[month] = MaxMonth
+)
+
+Latest Total Folios (Cr) =
+VAR MaxMonth = MAX('06_industry_folio_count'[month])
+RETURN
+CALCULATE(
+    MAX('06_industry_folio_count'[total_folios_crore]),
+    '06_industry_folio_count'[month] = MaxMonth
+)
+
+Industry Schemes Count = 1908
+
+SIP YoY Growth (%) =
+VAR MaxMonth = MAX('04_monthly_sip_inflows'[month])
+RETURN
+CALCULATE(
+    AVERAGE('04_monthly_sip_inflows'[yoy_growth_pct]),
+    '04_monthly_sip_inflows'[month] = MaxMonth
+)
+
+// --- Page 2: Fund Performance & Risk ---
+Avg 3Y CAGR (%) = AVERAGE('fund_scorecard'[cagr_3yr_pct])
+Avg Sharpe Ratio = AVERAGE('fund_scorecard'[sharpe_ratio])
+Avg Annualized Volatility (%) = AVERAGE('fund_scorecard'[ann_volatility_pct])
+Avg Alpha vs NIFTY100 (%) = AVERAGE('fund_scorecard'[alpha_annual_pct])
+Avg Composite Score = AVERAGE('fund_scorecard'[composite_score])
+Total Scheme AUM (Cr) = SUM('fund_scorecard'[aum_crore])
+
+NAV Indexed Base 100 =
+VAR FirstDate = CALCULATE(MIN('02_nav_history'[date]), ALLSELECTED('02_nav_history'[date]))
+VAR BaseNAV = CALCULATE(AVERAGE('02_nav_history'[nav]), '02_nav_history'[date] = FirstDate)
+VAR CurrentNAV = AVERAGE('02_nav_history'[nav])
+RETURN
+IF(NOT ISBLANK(BaseNAV) && BaseNAV > 0, DIVIDE(CurrentNAV, BaseNAV) * 100)
+
+// --- Page 3: Investor Analytics ---
+Total Tx Volume (Cr) = DIVIDE(SUM('08_investor_transactions'[amount_inr]), 10000000)
+Total Transactions = COUNTROWS('08_investor_transactions')
+Unique Investors = DISTINCTCOUNT('08_investor_transactions'[investor_id])
+
+Avg SIP Amount (INR) =
+CALCULATE(
+    AVERAGE('08_investor_transactions'[amount_inr]),
+    '08_investor_transactions'[transaction_type] = "SIP"
+)
+
+SIP Share (%) =
+DIVIDE(
+    CALCULATE(COUNTROWS('08_investor_transactions'), '08_investor_transactions'[transaction_type] = "SIP"),
+    COUNTROWS('08_investor_transactions')
+)
+
+KYC Verified (%) =
+DIVIDE(
+    CALCULATE(DISTINCTCOUNT('08_investor_transactions'[investor_id]), '08_investor_transactions'[kyc_status] = "Verified"),
+    DISTINCTCOUNT('08_investor_transactions'[investor_id])
+)
+
+// --- Page 4: SIP & Market Trends ---
+FY25 Total Category Net Inflow (Cr) = SUM('05_category_inflows'[net_inflow_crore])
+NIFTY 50 Close =
+CALCULATE(
+    AVERAGE('10_benchmark_indices'[close_value]),
+    '10_benchmark_indices'[index_name] = "NIFTY50"
+)

@@ -1,10 +1,14 @@
-"""Bluestock Fintech — Animated Mutual Fund Analytics Dashboard.
+"""Bluestock MF — Option B Groww-Style Live Mutual Fund Analytics Dashboard.
 
-Interactive 5-page Streamlit + Plotly web application featuring:
-  - Smooth CSS entrance animations, animated gradient hero banner & hover KPI cards
-  - Built-in Plotly play/pause animated charts (AMC AUM Race 2022–2025)
-  - Interactive slicers, risk-return quadrants, progress-bar scorecards & tooltips
-  - Live Risk-Appetite Fund Recommender & VaR / Sector HHI Risk Lab
+Clean, modern Indian fintech dashboard built with Streamlit + Plotly:
+  - Soft off-white canvas (#F7F9F8), pure white cards (#FFFFFF), hairline borders
+  - Iconic Mint Green (#00D09C) for growth/active states & Coral Red (#EB5B3C) for risk
+  - Top horizontal pill navigation tabs:
+      1. Explore Funds  (clickable Top Funds + live NAV chart with 1M/6M/1Y/3Y/ALL pills + Scorecard)
+      2. Industry & SIP (KPI ticker strip, AMC AUM bars + animated 2022→2025 race, SIP vs NIFTY 50, Folios)
+      3. Investors      (State volume, SIP/Lumpsum/Redemption donut, Age tickets, T30/B30 & KYC)
+      4. Holdings & HHI (Sector allocation, top holdings table, Sector HHI concentration check)
+      5. Risk & Picks   (Live Risk-Appetite Recommender, VaR/CVaR 95%, Rolling 90-day Sharpe)
 
 Run:
     streamlit run dashboard/app.py
@@ -15,6 +19,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -27,26 +32,35 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 from recommender import recommend_funds
 
 st.set_page_config(
-    page_title="Bluestock Fintech · MF Analytics Platform",
+    page_title="Bluestock MF · Mutual Fund Analytics",
     page_icon="📈",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
-# Brand Palette
-NAVY = "#0F172A"
-BLUE = "#0EA5E9"
-BLUE_DARK = "#0284C7"
-EMERALD = "#10B981"
-INDIGO = "#6366F1"
+# Groww-Style Palette
+MINT = "#00D09C"
+MINT_DARK = "#00A87E"
+MINT_SOFT = "#E6FAF5"
+CORAL = "#EB5B3C"
 AMBER = "#F59E0B"
-ROSE = "#EF4444"
-SLATE = "#475569"
+CHARCOAL = "#121212"
+SLATE = "#5F6368"
+BORDER = "#E5E7EB"
+BG = "#F7F9F8"
+
+TIMEFRAMES: dict[str, int | None] = {
+    "1M": 21,
+    "6M": 126,
+    "1Y": 252,
+    "3Y": 756,
+    "ALL": None,
+}
 
 # ---------------------------------------------------------------------------
-# Animated CSS Styling
+# Clean Groww-Style CSS
 # ---------------------------------------------------------------------------
-CUSTOM_CSS = """
+GROWW_CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
@@ -54,222 +68,187 @@ html, body, [class*="css"] {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-@keyframes gradientShift {
-    0% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
-}
-
-@keyframes fadeInUp {
-    from {
-        opacity: 0;
-        transform: translateY(18px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes pulseDot {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.45; transform: scale(1.25); }
-}
-
-.hero-banner {
-    background: linear-gradient(-45deg, #0F172A, #0C4A6E, #0284C7, #065F46);
-    background-size: 300% 300%;
-    animation: gradientShift 10s ease infinite;
-    padding: 1.55rem 2rem;
-    border-radius: 16px;
-    color: #FFFFFF;
-    margin-bottom: 1.25rem;
-    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.hero-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    background: rgba(16, 185, 129, 0.18);
-    border: 1px solid rgba(16, 185, 129, 0.5);
-    color: #A7F3D0;
-    padding: 4px 12px;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    margin-bottom: 0.55rem;
-}
-
-.live-dot {
-    width: 8px;
-    height: 8px;
-    background: #10B981;
-    border-radius: 50%;
-    display: inline-block;
-    animation: pulseDot 1.8s infinite;
-}
-
-.hero-title {
-    font-size: 1.85rem;
-    font-weight: 800;
-    margin: 0;
-    letter-spacing: -0.02em;
-}
-
-.hero-sub {
-    color: #CBD5E1;
-    font-size: 0.94rem;
-    margin-top: 0.35rem;
-}
-
-.kpi-card {
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-radius: 14px;
-    padding: 1.15rem 1.25rem;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-    animation: fadeInUp 0.55s ease both;
-    position: relative;
-    overflow: hidden;
-}
-
-.kpi-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 24px rgba(14, 165, 233, 0.16);
-    border-color: #7DD3FC;
-}
-
-.kpi-top-bar {
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 4px;
-}
-
-.kpi-label {
-    font-size: 0.74rem;
-    font-weight: 700;
-    color: #64748B;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    margin-bottom: 0.35rem;
-}
-
-.kpi-value {
-    font-size: 1.85rem;
-    font-weight: 800;
-    color: #0F172A;
-    line-height: 1.15;
-}
-
-.kpi-delta {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: #059669;
-    margin-top: 0.35rem;
-}
-
-.rec-card {
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-top: 4px solid #10B981;
-    border-radius: 14px;
-    padding: 1.1rem 1.2rem;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
-    animation: fadeInUp 0.55s ease both;
-}
-
-.rec-card:hover {
-    transform: translateY(-3px);
-    transition: transform 0.2s ease;
-}
-
-div[data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #0F172A 0%, #1E293B 100%);
-}
-
-div[data-testid="stSidebar"] h2,
-div[data-testid="stSidebar"] label,
-div[data-testid="stSidebar"] .stMarkdown p,
-div[data-testid="stSidebar"] .stCaption,
-div[data-testid="stSidebar"] div[role="radiogroup"] label p {
-    color: #F1F5F9 !important;
-}
-
-div[data-testid="stSidebar"] div[data-baseweb="select"] > div {
-    background-color: #1E293B !important;
-    border-color: #334155 !important;
-    color: #F8FAFC !important;
-}
-
-div[data-testid="stSidebar"] span[data-baseweb="tag"] {
-    background-color: #0EA5E9 !important;
-    color: #FFFFFF !important;
-}
-
-div[data-testid="stSidebar"] span[data-baseweb="tag"] span {
-    color: #FFFFFF !important;
+.stApp {
+    background-color: #F7F9F8;
 }
 
 section.main .block-container {
-    padding-top: 1.4rem;
-    padding-bottom: 2.2rem;
-    animation: fadeInUp 0.45s ease both;
+    max-width: 1320px;
+    padding-top: 1.2rem;
+    padding-bottom: 2.5rem;
 }
 
-.stTabs [data-baseweb="tab-list"] {
+.g-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid #E5E7EB;
+    margin-bottom: 1rem;
+}
+
+.g-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    background: #00D09C;
+    color: #0B1914;
+    font-weight: 800;
+    font-size: 1.05rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.g-brand-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #121212;
+    line-height: 1.15;
+}
+
+.g-brand-sub {
+    font-size: 0.78rem;
+    color: #6B7280;
+}
+
+.g-kpi {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 14px;
+    padding: 0.95rem 1.1rem;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.g-kpi:hover {
+    border-color: #00D09C;
+    box-shadow: 0 4px 14px rgba(0, 208, 156, 0.12);
+}
+
+.g-kpi-lbl {
+    font-size: 0.76rem;
+    color: #6B7280;
+    font-weight: 500;
+}
+
+.g-kpi-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-top: 0.3rem;
+}
+
+.g-kpi-val {
+    font-size: 1.32rem;
+    font-weight: 700;
+    color: #121212;
+}
+
+.g-kpi-pos {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #00A87E;
+}
+
+.g-kpi-neg {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #EB5B3C;
+}
+
+.g-pick {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 14px;
+    padding: 1rem 1.1rem;
+    transition: border-color 0.2s ease;
+}
+
+.g-pick:hover {
+    border-color: #00D09C;
+}
+
+/* Style Streamlit tabs like clean Groww pill tabs */
+div[data-baseweb="tab-list"] {
     gap: 8px;
+    background: transparent;
+    border-bottom: none !important;
+    margin-bottom: 0.85rem;
+}
+
+button[data-baseweb="tab"] {
+    background: #FFFFFF !important;
+    border: 1px solid #E5E7EB !important;
+    border-radius: 999px !important;
+    padding: 0.42rem 1rem !important;
+    color: #374151 !important;
+    font-weight: 500 !important;
+    font-size: 0.84rem !important;
+    transition: all 0.2s ease;
+}
+
+button[data-baseweb="tab"]:hover {
+    border-color: #00D09C !important;
+    color: #008A68 !important;
+}
+
+button[data-baseweb="tab"][aria-selected="true"] {
+    background: #E6FAF5 !important;
+    border: 1px solid #00D09C !important;
+    color: #008A68 !important;
+    font-weight: 600 !important;
+}
+
+div[data-baseweb="tab-highlight"],
+div[data-baseweb="tab-border"] {
+    display: none !important;
 }
 
 .stDataFrame {
     border-radius: 12px;
     overflow: hidden;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    border: 1px solid #E5E7EB;
 }
 </style>
 """
 
 
-def hero(title: str, subtitle: str, badge: str = "BLUESTOCK FINTECH · LIVE ANALYTICS") -> None:
-    st.markdown(
-        f"""
-        <div class="hero-banner">
-            <div class="hero-badge"><span class="live-dot"></span>{badge}</div>
-            <div class="hero-title">{title}</div>
-            <div class="hero-sub">{subtitle}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-def kpi_card(label: str, value: str, delta: str, accent: str, delay_ms: int = 0) -> str:
+def kpi_html(label: str, value: str, badge: str, positive: bool = True) -> str:
+    cls = "g-kpi-pos" if positive else "g-kpi-neg"
     return f"""
-    <div class="kpi-card" style="animation-delay:{delay_ms}ms;">
-        <div class="kpi-top-bar" style="background:{accent};"></div>
-        <div class="kpi-label">{label}</div>
-        <div class="kpi-value">{value}</div>
-        <div class="kpi-delta">{delta}</div>
+    <div class="g-kpi">
+        <div class="g-kpi-lbl">{label}</div>
+        <div class="g-kpi-row">
+            <span class="g-kpi-val">{value}</span>
+            <span class="{cls}">{badge}</span>
+        </div>
     </div>
     """
 
 
-def style_fig(fig: go.Figure, title: str, height: int = 410) -> go.Figure:
+def clean_fig(fig: go.Figure, title: str = "", height: int = 380) -> go.Figure:
     fig.update_layout(
-        title=dict(text=title, font=dict(size=15, color=NAVY, family="Inter")),
+        title=dict(text=title, font=dict(size=14, color=CHARCOAL, family="Inter")) if title else None,
         template="plotly_white",
         height=height,
-        margin=dict(l=20, r=20, t=55, b=20),
+        margin=dict(l=16, r=16, t=44 if title else 16, b=16),
         paper_bgcolor="#FFFFFF",
-        plot_bgcolor="#F8FAFC",
-        hoverlabel=dict(bgcolor=NAVY, font_color="#FFFFFF", font_size=12),
+        plot_bgcolor="#FFFFFF",
+        hoverlabel=dict(bgcolor=CHARCOAL, font_color="#FFFFFF", font_size=12),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
     )
+    fig.update_xaxes(showgrid=False, linecolor=BORDER)
+    fig.update_yaxes(gridcolor="#F1F5F9", zerolinecolor=BORDER)
     return fig
+
+
+def short_scheme(name: str) -> str:
+    return (
+        name.replace(" - Regular Plan - Growth", "")
+        .replace(" - Direct Plan - Growth", " (Direct)")
+        .replace(" - Regular - Growth", "")
+        .replace(" - Direct - Growth", " (Direct)")
+    )
 
 
 @st.cache_data
@@ -284,6 +263,8 @@ def load_data() -> dict[str, pd.DataFrame]:
     folios = pd.read_csv(PROCESSED_DIR / "06_industry_folio_count.csv")
     tx = pd.read_csv(PROCESSED_DIR / "08_investor_transactions.csv", parse_dates=["transaction_date"])
     tx["amfi_code"] = tx["amfi_code"].astype(str)
+    holdings = pd.read_csv(PROCESSED_DIR / "09_portfolio_holdings.csv")
+    holdings["amfi_code"] = holdings["amfi_code"].astype(str)
     bm = pd.read_csv(PROCESSED_DIR / "10_benchmark_indices.csv", parse_dates=["date"])
     scorecard = pd.read_csv(PROCESSED_DIR / "fund_scorecard.csv")
     scorecard["amfi_code"] = scorecard["amfi_code"].astype(str)
@@ -291,286 +272,326 @@ def load_data() -> dict[str, pd.DataFrame]:
     var_df["amfi_code"] = var_df["amfi_code"].astype(str)
     hhi_df = pd.read_csv(PROCESSED_DIR / "sector_hhi.csv")
     hhi_df["amfi_code"] = hhi_df["amfi_code"].astype(str)
-    cohort_df = pd.read_csv(PROCESSED_DIR / "cohort_analysis.csv")
+    returns_df = pd.read_csv(PROCESSED_DIR / "returns_computed.csv", parse_dates=["date"])
+    returns_df["amfi_code"] = returns_df["amfi_code"].astype(str)
     return {
         "fm": fm, "nav": nav, "aum": aum, "sip": sip, "cat_flow": cat_flow,
-        "folios": folios, "tx": tx, "bm": bm, "scorecard": scorecard,
-        "var": var_df, "hhi": hhi_df, "cohort": cohort_df,
+        "folios": folios, "tx": tx, "holdings": holdings, "bm": bm,
+        "scorecard": scorecard, "var": var_df, "hhi": hhi_df, "returns": returns_df,
     }
 
 
 def main() -> None:
-    st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+    st.markdown(GROWW_CSS, unsafe_allow_html=True)
     data = load_data()
 
-    st.sidebar.markdown("## 📈 Bluestock Fintech")
-    st.sidebar.caption("Mutual Fund Analytics · Interactive Edition")
-    st.sidebar.markdown("---")
-
-    page = st.sidebar.radio(
-        "Choose Dashboard View",
-        [
-            "🏠 1 · Industry Overview",
-            "🏆 2 · Fund Performance & Risk",
-            "👥 3 · Investor Analytics",
-            "📊 4 · SIP & Market Trends",
-            "🤖 5 · Recommender & Risk Lab",
-        ],
+    # Clean Groww-style Brand Header
+    st.markdown(
+        """
+        <div class="g-brand">
+            <div class="g-logo">B</div>
+            <div>
+                <div class="g-brand-title">Bluestock MF</div>
+                <div class="g-brand-sub">Mutual Fund Analytics Platform · AMFI India · Dec 2025 Anchor</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
-    st.sidebar.markdown("---")
+
+    # Compact Industry Ticker Strip
+    k1, k2, k3, k4 = st.columns(4)
+    k1.markdown(kpi_html("Industry AUM", "₹81.0L Cr", "Dec '25"), unsafe_allow_html=True)
+    k2.markdown(kpi_html("Monthly SIP Inflow", "₹31,002 Cr", "+17.2% YoY"), unsafe_allow_html=True)
+    k3.markdown(kpi_html("Total Folios", "26.12 Cr", "+97% (4Y)"), unsafe_allow_html=True)
+    k4.markdown(kpi_html("Top AMC (SBI MF)", "₹12.50L Cr", "19.9% share"), unsafe_allow_html=True)
+
+    st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
+
+    # Groww-style Pill Navigation Tabs
+    tab_explore, tab_market, tab_inv, tab_hold, tab_risk = st.tabs([
+        "Explore Funds",
+        "Industry & SIP",
+        "Investors",
+        "Holdings & HHI",
+        "Risk & Picks",
+    ])
 
     # -----------------------------------------------------------------------
-    # PAGE 1: INDUSTRY OVERVIEW (with Animated AUM Bar Race!)
+    # TAB 1: EXPLORE FUNDS (Signature Groww Layout)
     # -----------------------------------------------------------------------
-    if page.startswith("🏠"):
-        hero(
-            "Indian Mutual Fund Industry Overview",
-            "Track AUM expansion across India's Top 10 AMCs, record monthly SIP inflows, and investor folio growth (2022–2025).",
-        )
+    with tab_explore:
+        sc = data["scorecard"].copy()
+        nav = data["nav"]
+        bm = data["bm"]
+
+        f1, f2, f3 = st.columns([1.2, 1, 1])
+        with f1:
+            sel_amc = st.multiselect("Fund House", sorted(sc["fund_house"].unique()), default=[], placeholder="All AMCs", key="exp_amc")
+        with f2:
+            sel_cat = st.multiselect("Category", sorted(sc["category"].unique()), default=[], placeholder="All Categories", key="exp_cat")
+        with f3:
+            sel_plan = st.radio("Plan", ["All", "Direct", "Regular"], horizontal=True, key="exp_plan")
+
+        sc_f = sc.copy()
+        if sel_amc:
+            sc_f = sc_f[sc_f["fund_house"].isin(sel_amc)]
+        if sel_cat:
+            sc_f = sc_f[sc_f["category"].isin(sel_cat)]
+        if sel_plan != "All":
+            sc_f = sc_f[sc_f["plan"] == sel_plan]
+
+        if sc_f.empty:
+            st.warning("No schemes match those filters. Clear a filter to view funds.")
+        else:
+            left, right = st.columns([1.85, 1])
+
+            with right:
+                st.markdown("##### Top Ranked Funds")
+                fund_options = sc_f["scheme_name"].tolist()
+                chosen_name = st.radio(
+                    "Select a fund to inspect",
+                    fund_options[:10],
+                    format_func=lambda s: f"{short_scheme(s)}  ·  {sc_f.loc[sc_f['scheme_name']==s, 'cagr_3yr_pct'].iloc[0]:+.1f}% (3Y)",
+                    label_visibility="collapsed",
+                    key="exp_fund_pick",
+                )
+
+            row = sc_f[sc_f["scheme_name"] == chosen_name].iloc[0]
+            code = row["amfi_code"]
+
+            with left:
+                st.caption(f"{row['category']} · {row['sub_category']} · {row['plan']} · Score {row['composite_score']:.1f}/100")
+                st.markdown(f"### {short_scheme(chosen_name)}")
+
+                tf_choice = st.radio(
+                    "Timeframe",
+                    list(TIMEFRAMES.keys()),
+                    index=3,
+                    horizontal=True,
+                    label_visibility="collapsed",
+                    key="exp_tf",
+                )
+                n_days = TIMEFRAMES[tf_choice]
+                s_nav = nav[nav["amfi_code"] == code].sort_values("date")
+                s_bm = bm[bm["index_name"] == "NIFTY100"].sort_values("date")
+                if n_days is not None:
+                    s_nav = s_nav.tail(n_days)
+                    s_bm = s_bm.tail(n_days)
+
+                period_ret = (s_nav["nav"].iloc[-1] / s_nav["nav"].iloc[0] - 1) * 100
+                ret_color = MINT_DARK if period_ret >= 0 else CORAL
+                st.markdown(
+                    f"<span style='font-size:1.75rem;font-weight:800;color:{ret_color};'>{period_ret:+.2f}%</span> "
+                    f"<span style='font-size:0.85rem;color:#6B7280;'>{tf_choice} absolute return · Sharpe <b>{row['sharpe_ratio']:.2f}</b> · Expense <b>{row['expense_ratio_pct']:.2f}%</b> · Max DD <b style='color:{CORAL};'>{row['max_drawdown_pct']:.2f}%</b></span>",
+                    unsafe_allow_html=True,
+                )
+
+                s_nav = s_nav.copy()
+                s_bm = s_bm.copy()
+                s_nav["indexed"] = s_nav["nav"] / s_nav["nav"].iloc[0] * 100
+                s_bm["indexed"] = s_bm["close_value"] / s_bm["close_value"].iloc[0] * 100
+
+                fig_line = go.Figure()
+                fig_line.add_trace(
+                    go.Scatter(
+                        x=s_nav["date"], y=s_nav["indexed"], name=short_scheme(chosen_name),
+                        fill="tozeroy", fillcolor="rgba(0, 208, 156, 0.14)",
+                        line=dict(color=MINT, width=2.8),
+                        hovertemplate="%{x|%d %b %Y}: %{y:.1f}<extra></extra>",
+                    )
+                )
+                fig_line.add_trace(
+                    go.Scatter(
+                        x=s_bm["date"], y=s_bm["indexed"], name="NIFTY 100",
+                        line=dict(color="#64748B", width=1.8, dash="dash"),
+                        hovertemplate="%{x|%d %b %Y}: %{y:.1f}<extra></extra>",
+                    )
+                )
+                st.plotly_chart(clean_fig(fig_line, height=310), width="stretch")
+
+            st.markdown("##### All Filtered Schemes — Composite Scorecard (0–100)")
+            st.dataframe(
+                sc_f[["overall_rank", "scheme_name", "sub_category", "plan", "cagr_3yr_pct", "sharpe_ratio", "alpha_annual_pct", "expense_ratio_pct", "max_drawdown_pct", "composite_score"]],
+                width="stretch",
+                hide_index=True,
+                column_config={
+                    "composite_score": st.column_config.ProgressColumn("Score", format="%.1f", min_value=0, max_value=100),
+                    "cagr_3yr_pct": st.column_config.NumberColumn("3Y CAGR", format="%.2f%%"),
+                    "expense_ratio_pct": st.column_config.NumberColumn("Expense", format="%.2f%%"),
+                    "max_drawdown_pct": st.column_config.NumberColumn("Max DD", format="%.2f%%"),
+                },
+            )
+
+    # -----------------------------------------------------------------------
+    # TAB 2: INDUSTRY & SIP
+    # -----------------------------------------------------------------------
+    with tab_market:
         aum = data["aum"].copy()
         aum["year"] = aum["date"].dt.year
-        sel_amcs = st.sidebar.multiselect("Filter Fund Houses", sorted(aum["fund_house"].unique()), default=sorted(aum["fund_house"].unique()))
-        aum_f = aum[aum["fund_house"].isin(sel_amcs)]
+        sip = data["sip"].copy()
+        bm = data["bm"].copy()
+        cat_flow = data["cat_flow"].copy()
+        fol = data["folios"].copy()
 
-        c1, c2, c3, c4 = st.columns(4)
-        c1.markdown(kpi_card("Industry Total AUM", "₹81.0L Cr", "Dec 2025 · All-time scale", BLUE, 0), unsafe_allow_html=True)
-        c2.markdown(kpi_card("Monthly SIP Inflow", "₹31,002 Cr", "▲ +17.17% YoY Milestone", EMERALD, 90), unsafe_allow_html=True)
-        c3.markdown(kpi_card("Total Investor Folios", "26.12 Cr", "▲ +97% vs Jan 2022 (13.26 Cr)", INDIGO, 180), unsafe_allow_html=True)
-        c4.markdown(kpi_card("Active MF Schemes", "1,908", "40 Flagship Schemes Tracked", AMBER, 270), unsafe_allow_html=True)
-
-        col1, col2 = st.columns([1.25, 1])
-        with col1:
-            aum_yr = aum_f.sort_values("date").groupby(["year", "fund_house"], as_index=False)["aum_lakh_crore"].last()
-            aum_yr["color_grp"] = aum_yr["fund_house"].apply(lambda x: "SBI (Leader)" if "SBI" in x else "Other Top 10")
+        c1, c2 = st.columns([1.25, 1])
+        with c1:
+            aum_yr = aum.sort_values("date").groupby(["year", "fund_house"], as_index=False)["aum_lakh_crore"].last()
             fig_race = px.bar(
-                aum_yr,
-                x="aum_lakh_crore",
-                y="fund_house",
-                orientation="h",
-                color="color_grp",
-                animation_frame="year",
-                range_x=[0, 14.5],
-                text="aum_lakh_crore",
-                color_discrete_map={"SBI (Leader)": EMERALD, "Other Top 10": BLUE},
+                aum_yr, x="aum_lakh_crore", y="fund_house", orientation="h",
+                animation_frame="year", range_x=[0, 14.5], text="aum_lakh_crore",
+                color_discrete_sequence=[MINT],
                 labels={"aum_lakh_crore": "AUM (₹ Lakh Crore)", "fund_house": ""},
             )
-            fig_race.update_traces(texttemplate="₹%{text:.2f}L Cr", textposition="outside")
+            fig_race.update_traces(texttemplate="₹%{text:.2f}L", textposition="outside")
             fig_race.update_layout(yaxis={"categoryorder": "total ascending"})
-            st.plotly_chart(style_fig(fig_race, "▶ Animated AUM Race by AMC (2022 → 2025)", height=450), width="stretch")
-
-        with col2:
-            fol = data["folios"].copy()
-            fig_fol = go.Figure()
-            fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["total_folios_crore"], name="Total Folios", fill="tozeroy", fillcolor="rgba(14,165,233,0.12)", line=dict(color=BLUE, width=3)))
-            fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["equity_folios_crore"], name="Equity", line=dict(color=EMERALD, width=2.2)))
-            fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["debt_folios_crore"], name="Debt", line=dict(color=INDIGO, width=2.0)))
-            st.plotly_chart(style_fig(fig_fol, "Industry Folio Expansion (13.26 Cr → 26.12 Cr)", height=450), width="stretch")
-
-    # -----------------------------------------------------------------------
-    # PAGE 2: FUND PERFORMANCE & RISK
-    # -----------------------------------------------------------------------
-    elif page.startswith("🏆"):
-        hero(
-            "Fund Performance & Risk-Adjusted Scorecard",
-            "Compare all 40 schemes beyond raw returns using Sharpe, Sortino, Alpha, Volatility, Expense Ratio & Drawdown.",
-        )
-        sc = data["scorecard"].copy()
-        sel_amc = st.sidebar.multiselect("Fund House", sorted(sc["fund_house"].unique()), default=sorted(sc["fund_house"].unique()))
-        sel_cat = st.sidebar.multiselect("Category", sorted(sc["category"].unique()), default=sorted(sc["category"].unique()))
-        sel_plan = st.sidebar.multiselect("Plan", sorted(sc["plan"].unique()), default=sorted(sc["plan"].unique()))
-        sc_f = sc[sc["fund_house"].isin(sel_amc) & sc["category"].isin(sel_cat) & sc["plan"].isin(sel_plan)]
-
-        c1, c2 = st.columns(2)
-        with c1:
-            fig_sc = px.scatter(
-                sc_f, x="cagr_3yr_pct", y="ann_volatility_pct", size="aum_crore", color="category",
-                hover_name="scheme_name",
-                hover_data={"cagr_3yr_pct": ":.2f", "ann_volatility_pct": ":.2f", "sharpe_ratio": ":.2f", "composite_score": ":.1f", "aum_crore": ":,.0f"},
-                color_discrete_map={"Equity": BLUE, "Debt": EMERALD},
-                labels={"cagr_3yr_pct": "3Y CAGR (%)", "ann_volatility_pct": "Annualized Volatility (%)"},
-            )
-            if not sc_f.empty:
-                fig_sc.add_vline(x=sc_f["cagr_3yr_pct"].mean(), line_dash="dash", line_color="#94A3B8", annotation_text="Avg Return")
-                fig_sc.add_hline(y=sc_f["ann_volatility_pct"].mean(), line_dash="dash", line_color="#94A3B8", annotation_text="Avg Risk")
-            st.plotly_chart(style_fig(fig_sc, "Risk vs Return Quadrant (Bubble = AUM)", height=430), width="stretch")
+            st.plotly_chart(clean_fig(fig_race, "▶ AMC AUM Growth Race (2022 → 2025)", height=400), width="stretch")
 
         with c2:
-            if not sc_f.empty:
-                chosen = st.selectbox("Compare Fund vs Benchmarks (3-Year Growth of ₹100)", sc_f["scheme_name"].tolist())
-                code = sc_f[sc_f["scheme_name"] == chosen]["amfi_code"].iloc[0]
-                nav_s = data["nav"][data["nav"]["amfi_code"] == code].sort_values("date").tail(756).copy()
-                nav_s["idx"] = nav_s["nav"] / nav_s["nav"].iloc[0] * 100
-                fig_l = go.Figure()
-                fig_l.add_trace(go.Scatter(x=nav_s["date"], y=nav_s["idx"], name=chosen.split(" - ")[0], line=dict(color=BLUE, width=2.8)))
-                for b_name, b_lbl, col, dash in [("NIFTY100", "NIFTY 100", NAVY, "dash"), ("NIFTY50", "NIFTY 50", AMBER, "dot")]:
-                    bs = data["bm"][data["bm"]["index_name"] == b_name].sort_values("date").tail(756).copy()
-                    bs["idx"] = bs["close_value"] / bs["close_value"].iloc[0] * 100
-                    fig_l.add_trace(go.Scatter(x=bs["date"], y=bs["idx"], name=b_lbl, line=dict(color=col, width=2, dash=dash)))
-                st.plotly_chart(style_fig(fig_l, "3-Year Normalized Growth (₹100 Invested)", height=365), width="stretch")
-
-        with st.expander("📘 Quick Plain-English Metrics Glossary"):
-            st.markdown(
-                "- **CAGR (3Y):** Smooth yearly growth rate over the past 3 years.\n"
-                "- **Sharpe Ratio:** Extra return earned per unit of total risk (`Rf = 6.5%`). Higher is better (`> 1.0` is strong).\n"
-                "- **Sortino Ratio:** Like Sharpe, but only penalizes *downside* drops — ignores upside surges.\n"
-                "- **Alpha:** Bonus return *above* what the benchmark index (`NIFTY 100`) delivered.\n"
-                "- **Max Drawdown:** Worst peak-to-bottom drop an investor had to stomach."
-            )
-
-        st.subheader("Composite Fund Scorecard (0–100)")
-        st.dataframe(
-            sc_f[["overall_rank", "scheme_name", "sub_category", "plan", "cagr_3yr_pct", "sharpe_ratio", "alpha_annual_pct", "expense_ratio_pct", "max_drawdown_pct", "composite_score"]],
-            width="stretch",
-            hide_index=True,
-            column_config={
-                "composite_score": st.column_config.ProgressColumn("Composite Score", format="%.1f", min_value=0, max_value=100),
-                "cagr_3yr_pct": st.column_config.NumberColumn("3Y CAGR", format="%.2f%%"),
-                "expense_ratio_pct": st.column_config.NumberColumn("Exp. Ratio", format="%.2f%%"),
-                "max_drawdown_pct": st.column_config.NumberColumn("Max DD", format="%.2f%%"),
-            },
-        )
-
-    # -----------------------------------------------------------------------
-    # PAGE 3: INVESTOR ANALYTICS
-    # -----------------------------------------------------------------------
-    elif page.startswith("👥"):
-        hero(
-            "Investor Demographics & Behavioral Analytics",
-            "Explore 32,778 transactions across 5,000 investors, 12 Indian states, T30 vs B30 city tiers, and age bands.",
-        )
-        tx = data["tx"].copy()
-        sel_states = st.sidebar.multiselect("State", sorted(tx["state"].unique()), default=sorted(tx["state"].unique()))
-        sel_ages = st.sidebar.multiselect("Age Group", sorted(tx["age_group"].unique()), default=sorted(tx["age_group"].unique()))
-        sel_tiers = st.sidebar.multiselect("City Tier", sorted(tx["city_tier"].unique()), default=sorted(tx["city_tier"].unique()))
-        tx_f = tx[tx["state"].isin(sel_states) & tx["age_group"].isin(sel_ages) & tx["city_tier"].isin(sel_tiers)]
-
-        unique_inv = tx_f["investor_id"].nunique()
-        tot_vol_cr = tx_f["amount_inr"].sum() / 1e7
-        sip_pct = (tx_f["transaction_type"] == "SIP").mean() * 100 if len(tx_f) else 0
-        kyc_pct = (tx_f.drop_duplicates("investor_id")["kyc_status"] == "Verified").mean() * 100 if unique_inv else 0
-
-        c1, c2, c3, c4 = st.columns(4)
-        c1.markdown(kpi_card("Active Investors", f"{unique_inv:,}", "Filtered cohort size", BLUE, 0), unsafe_allow_html=True)
-        c2.markdown(kpi_card("Transaction Volume", f"₹{tot_vol_cr:.1f} Cr", f"{len(tx_f):,} total orders", EMERALD, 90), unsafe_allow_html=True)
-        c3.markdown(kpi_card("SIP Order Share", f"{sip_pct:.1f}%", "Habitual monthly investing", INDIGO, 180), unsafe_allow_html=True)
-        c4.markdown(kpi_card("KYC Verified", f"{kyc_pct:.1f}%", "Remaining = onboarding focus", AMBER, 270), unsafe_allow_html=True)
-
-        col1, col2 = st.columns(2)
-        with col1:
-            st_vol = tx_f.groupby("state", as_index=False)["amount_inr"].sum()
-            st_vol["crore"] = st_vol["amount_inr"] / 1e7
-            st_vol = st_vol.sort_values("crore", ascending=True)
-            fig_st = px.bar(st_vol, x="crore", y="state", orientation="h", color="crore", color_continuous_scale="Tealgrn", labels={"crore": "Volume (₹ Cr)", "state": ""})
-            st.plotly_chart(style_fig(fig_st, "Total Transaction Volume by State (₹ Cr)"), width="stretch")
-        with col2:
-            cnt = tx_f["transaction_type"].value_counts().reset_index()
-            cnt.columns = ["type", "count"]
-            fig_donut = px.pie(cnt, names="type", values="count", hole=0.52, color_discrete_sequence=[BLUE, EMERALD, ROSE])
-            fig_donut.update_traces(textposition="outside", textinfo="percent+label")
-            st.plotly_chart(style_fig(fig_donut, "Transaction Split: SIP vs Lumpsum vs Redemption"), width="stretch")
-
-        col3, col4 = st.columns(2)
-        with col3:
-            sip_age = tx_f[tx_f["transaction_type"] == "SIP"].groupby("age_group", as_index=False)["amount_inr"].mean()
-            fig_age = px.bar(sip_age, x="age_group", y="amount_inr", text="amount_inr", color="age_group", color_discrete_sequence=[INDIGO, BLUE, EMERALD, AMBER, SLATE])
-            fig_age.update_traces(texttemplate="₹%{text:,.0f}", textposition="outside")
-            st.plotly_chart(style_fig(fig_age, "Average SIP Ticket Size (₹) by Age Group"), width="stretch")
-        with col4:
-            tx_m = tx_f.copy()
-            tx_m["ym"] = tx_m["transaction_date"].dt.to_period("M").astype(str)
-            mvol = tx_m.groupby("ym", as_index=False)["amount_inr"].sum()
-            mvol["crore"] = mvol["amount_inr"] / 1e7
-            fig_mv = px.area(mvol, x="ym", y="crore", markers=True, color_discrete_sequence=[EMERALD])
-            st.plotly_chart(style_fig(fig_mv, "Monthly Transaction Volume Trend (₹ Cr)"), width="stretch")
-
-    # -----------------------------------------------------------------------
-    # PAGE 4: SIP & MARKET TRENDS
-    # -----------------------------------------------------------------------
-    elif page.startswith("📊"):
-        hero(
-            "SIP Macro Trends & Category Flow Heatmap",
-            "Compare India's unstoppable SIP growth against NIFTY 50 market cycles and FY 2024–25 category-level inflows.",
-        )
-        sip = data["sip"].copy()
-        cat_flow = data["cat_flow"].copy()
-        bm = data["bm"].copy()
-
-        sel_cats = st.sidebar.multiselect("Fund Categories", sorted(cat_flow["category"].unique()), default=sorted(cat_flow["category"].unique()))
-        cf = cat_flow[cat_flow["category"].isin(sel_cats)]
+            fig_fol = go.Figure()
+            fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["total_folios_crore"], name="Total Folios", fill="tozeroy", fillcolor="rgba(0,208,156,0.14)", line=dict(color=MINT, width=2.8)))
+            fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["equity_folios_crore"], name="Equity", line=dict(color=CHARCOAL, width=1.8)))
+            fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["debt_folios_crore"], name="Debt", line=dict(color="#94A3B8", width=1.6, dash="dot")))
+            st.plotly_chart(clean_fig(fig_fol, "Industry Folio Growth (13.26 → 26.12 Cr)", height=400), width="stretch")
 
         n50 = bm[bm["index_name"] == "NIFTY50"].copy()
         n50["month"] = n50["date"].dt.strftime("%Y-%m")
-        n50_m = n50.groupby("month", as_index=False)["close_value"].mean()
-        merged = sip.merge(n50_m, on="month", how="left")
-
+        merged = sip.merge(n50.groupby("month", as_index=False)["close_value"].mean(), on="month", how="left")
         fig_dual = go.Figure()
-        fig_dual.add_trace(go.Bar(x=merged["month"], y=merged["sip_inflow_crore"], name="SIP Inflow (₹ Cr)", marker_color=BLUE, opacity=0.88))
-        fig_dual.add_trace(go.Scatter(x=merged["month"], y=merged["close_value"], name="NIFTY 50 Avg", yaxis="y2", line=dict(color=NAVY, width=2.8)))
-        fig_dual.update_layout(yaxis=dict(title="SIP Inflow (₹ Cr)"), yaxis2=dict(title="NIFTY 50 Level", overlaying="y", side="right"))
-        st.plotly_chart(style_fig(fig_dual, "Monthly SIP Inflows (Bars) vs NIFTY 50 (Line) — Jan 2022 to Dec 2025", height=420), width="stretch")
+        fig_dual.add_trace(go.Bar(x=merged["month"], y=merged["sip_inflow_crore"], name="SIP Inflow (₹ Cr)", marker_color=MINT))
+        fig_dual.add_trace(go.Scatter(x=merged["month"], y=merged["close_value"], name="NIFTY 50 Avg", yaxis="y2", line=dict(color=CHARCOAL, width=2.2)))
+        fig_dual.update_layout(yaxis=dict(title="SIP Inflow (₹ Cr)"), yaxis2=dict(title="NIFTY 50", overlaying="y", side="right"))
+        st.plotly_chart(clean_fig(fig_dual, "Monthly SIP Inflows vs NIFTY 50 (Jan 2022 – Dec 2025)", height=360), width="stretch")
 
-        c1, c2 = st.columns([1.2, 1])
+        piv = cat_flow.pivot(index="category", columns="month", values="net_inflow_crore")
+        fig_h = px.imshow(piv, color_continuous_scale="Tealgrn", aspect="auto", labels=dict(color="₹ Cr"))
+        st.plotly_chart(clean_fig(fig_h, "Category Net Inflow Heatmap (FY 2024–25)", height=380), width="stretch")
+
+    # -----------------------------------------------------------------------
+    # TAB 3: INVESTORS
+    # -----------------------------------------------------------------------
+    with tab_inv:
+        tx = data["tx"].copy()
+        f1, f2, f3 = st.columns(3)
+        with f1:
+            st_sel = st.multiselect("State", sorted(tx["state"].unique()), default=[], placeholder="All 12 States", key="inv_st")
+        with f2:
+            age_sel = st.multiselect("Age Group", sorted(tx["age_group"].unique()), default=[], placeholder="All Age Groups", key="inv_age")
+        with f3:
+            tier_sel = st.radio("City Tier", ["All", "T30", "B30"], horizontal=True, key="inv_tier")
+
+        tx_f = tx.copy()
+        if st_sel:
+            tx_f = tx_f[tx_f["state"].isin(st_sel)]
+        if age_sel:
+            tx_f = tx_f[tx_f["age_group"].isin(age_sel)]
+        if tier_sel != "All":
+            tx_f = tx_f[tx_f["city_tier"] == tier_sel]
+
+        c1, c2 = st.columns(2)
         with c1:
-            piv = cf.pivot(index="category", columns="month", values="net_inflow_crore")
-            fig_h = px.imshow(piv, color_continuous_scale="RdYlGn", aspect="auto", labels=dict(color="₹ Cr"))
-            st.plotly_chart(style_fig(fig_h, "Category Net Inflow Heatmap (FY 2024–25)", height=400), width="stretch")
+            sv = tx_f.groupby("state", as_index=False)["amount_inr"].sum()
+            sv["crore"] = sv["amount_inr"] / 1e7
+            sv = sv.sort_values("crore", ascending=True)
+            st.plotly_chart(clean_fig(px.bar(sv, x="crore", y="state", orientation="h", color_discrete_sequence=[MINT], labels={"crore": "Volume (₹ Cr)", "state": ""}), "Transaction Volume by State (₹ Cr)"), width="stretch")
         with c2:
-            top5 = cf.groupby("category", as_index=False)["net_inflow_crore"].sum().sort_values("net_inflow_crore", ascending=False).head(5).sort_values("net_inflow_crore", ascending=True)
-            fig_t5 = px.bar(top5, x="net_inflow_crore", y="category", orientation="h", text="net_inflow_crore", color_discrete_sequence=[EMERALD])
-            fig_t5.update_traces(texttemplate="₹%{text:,.0f} Cr", textposition="outside")
-            st.plotly_chart(style_fig(fig_t5, "Top 5 Categories by Net Inflow (FY25)", height=400), width="stretch")
+            cnt = tx_f["transaction_type"].value_counts().reset_index()
+            cnt.columns = ["type", "count"]
+            st.plotly_chart(clean_fig(px.pie(cnt, names="type", values="count", hole=0.52, color_discrete_map={"SIP": MINT, "Lumpsum": CHARCOAL, "Redemption": CORAL}), "Order Split (SIP / Lumpsum / Redemption)"), width="stretch")
+
+        c3, c4 = st.columns(2)
+        with c3:
+            sip_age = tx_f[tx_f["transaction_type"] == "SIP"].groupby("age_group", as_index=False)["amount_inr"].mean()
+            fig_age = px.bar(sip_age, x="age_group", y="amount_inr", text="amount_inr", color_discrete_sequence=[MINT], labels={"amount_inr": "Avg SIP (₹)", "age_group": ""})
+            fig_age.update_traces(texttemplate="₹%{text:,.0f}", textposition="outside")
+            st.plotly_chart(clean_fig(fig_age, "Average SIP Amount (₹) by Age Group"), width="stretch")
+        with c4:
+            tx_m = tx_f.copy()
+            tx_m["ym"] = tx_m["transaction_date"].dt.to_period("M").astype(str)
+            mv = tx_m.groupby("ym", as_index=False)["amount_inr"].sum()
+            mv["crore"] = mv["amount_inr"] / 1e7
+            st.plotly_chart(clean_fig(px.area(mv, x="ym", y="crore", markers=True, color_discrete_sequence=[MINT], labels={"crore": "Volume (₹ Cr)", "ym": ""}), "Monthly Transaction Volume (₹ Cr)"), width="stretch")
 
     # -----------------------------------------------------------------------
-    # PAGE 5: INTERACTIVE RECOMMENDER & RISK LAB
+    # TAB 4: HOLDINGS & SECTOR HHI
     # -----------------------------------------------------------------------
-    else:
-        hero(
-            "Interactive Fund Recommender & Risk Lab",
-            "Live rule-based recommendations by risk appetite, Historical VaR (95%) tail risk & Sector HHI concentration check.",
-            badge="INTERACTIVE DEMO · LIVE RECOMMENDER",
-        )
-        risk_choice = st.radio("Select Investor Risk Appetite:", ["Low", "Moderate", "High"], horizontal=True, index=1)
-        recs = recommend_funds(risk_choice, top_n=3)
+    with tab_hold:
+        holdings = data["holdings"]
+        hhi = data["hhi"].copy()
+
+        c1, c2 = st.columns(2)
+        with c1:
+            sec = holdings.groupby("sector", as_index=False)["market_value_cr"].sum().sort_values("market_value_cr", ascending=True)
+            st.plotly_chart(clean_fig(px.bar(sec, x="market_value_cr", y="sector", orientation="h", color_discrete_sequence=[MINT], labels={"market_value_cr": "Value (₹ Cr)", "sector": ""}), "Equity Sector Exposure (₹ Cr · 34 Schemes)", height=420), width="stretch")
+        with c2:
+            h_top = hhi.head(12).copy()
+            h_top["short"] = h_top["scheme_name"].apply(short_scheme)
+            fig_hhi = px.bar(
+                h_top, x="hhi_score", y="short", orientation="h", color="concentration_level",
+                color_discrete_map={"Concentrated (>2500)": CORAL, "Moderate (1500-2500)": AMBER, "Diversified (<1500)": MINT},
+                labels={"hhi_score": "HHI Score", "short": ""},
+            )
+            fig_hhi.add_vline(x=2500, line_dash="dash", line_color=CORAL, annotation_text="High (2500)")
+            fig_hhi.update_layout(yaxis={"categoryorder": "total ascending"})
+            st.plotly_chart(clean_fig(fig_hhi, "Sector Concentration Risk (HHI · Top 12)", height=420), width="stretch")
+
+        st.markdown("##### Top Equity Stock Holdings (Dec 2025)")
+        top_stocks = holdings.groupby(["stock_symbol", "stock_name", "sector"], as_index=False).agg(
+            schemes_holding=("amfi_code", "nunique"),
+            avg_weight_pct=("weight_pct", "mean"),
+            total_value_cr=("market_value_cr", "sum"),
+        ).sort_values("total_value_cr", ascending=False).head(12)
+        top_stocks["avg_weight_pct"] = top_stocks["avg_weight_pct"].round(2)
+        top_stocks["total_value_cr"] = top_stocks["total_value_cr"].round(2)
+        st.dataframe(top_stocks, width="stretch", hide_index=True)
+
+    # -----------------------------------------------------------------------
+    # TAB 5: RISK & LIVE RECOMMENDER
+    # -----------------------------------------------------------------------
+    with tab_risk:
+        st.markdown("##### Top 3 Fund Picks by Risk Appetite")
+        risk_pick = st.radio("Choose Risk Profile", ["Low", "Moderate", "High"], index=1, horizontal=True, label_visibility="collapsed")
+        recs = recommend_funds(risk_pick, top_n=3)
 
         cols = st.columns(3)
-        for idx, (col, (_, r)) in enumerate(zip(cols, recs.iterrows())):
+        for i, (col, (_, r)) in enumerate(zip(cols, recs.iterrows())):
             col.markdown(
                 f"""
-                <div class="rec-card" style="animation-delay:{idx*120}ms;">
-                    <div class="kpi-label">RECOMMENDED #{idx+1} · {r['sub_category'].upper()} ({r['plan'].upper()})</div>
-                    <div style="font-size:1.05rem;font-weight:800;color:#0F172A;margin:6px 0;">{r['scheme_name'].split(' - ')[0]}</div>
-                    <div style="font-size:0.84rem;color:#64748B;margin-bottom:10px;">{r['fund_house']} · Risk: {r['risk_category']}</div>
-                    <div style="display:flex;justify-content:space-between;font-size:0.88rem;">
-                        <span><b>3Y CAGR:</b> {r['cagr_3yr_pct']:.1f}%</span>
-                        <span><b>Sharpe:</b> {r['sharpe_ratio']:.2f}</span>
-                        <span><b>Score:</b> {r['composite_score']:.1f}</span>
+                <div class="g-pick">
+                    <div class="g-kpi-lbl">PICK #{i+1} · {r['sub_category'].upper()} · {r['plan'].upper()}</div>
+                    <div style="font-size:1rem;font-weight:700;color:#121212;margin:6px 0 10px 0;">{short_scheme(r['scheme_name'])}</div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.84rem;color:#374151;">
+                        <span>3Y <b style="color:{MINT_DARK};">{r['cagr_3yr_pct']:+.1f}%</b></span>
+                        <span>Sharpe <b>{r['sharpe_ratio']:.2f}</b></span>
+                        <span>DD <b style="color:{CORAL};">{r['max_drawdown_pct']:.1f}%</b></span>
                     </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
 
-        st.markdown("<br>", unsafe_allow_html=True)
+        st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
         c1, c2 = st.columns(2)
         with c1:
             vr = data["var"].head(12).copy()
-            vr["short"] = vr["scheme_name"].str.split(" - ").str[0]
+            vr["short"] = vr["scheme_name"].apply(short_scheme)
             fig_v = go.Figure()
-            fig_v.add_trace(go.Bar(name="VaR 95% (Daily Loss %)", y=vr["short"], x=vr["var_95_daily_pct"].abs(), orientation="h", marker_color=BLUE))
-            fig_v.add_trace(go.Bar(name="CVaR 95% (Tail Avg %)", y=vr["short"], x=vr["cvar_95_daily_pct"].abs(), orientation="h", marker_color=ROSE))
+            fig_v.add_trace(go.Bar(name="VaR 95% (%)", y=vr["short"], x=vr["var_95_daily_pct"].abs(), orientation="h", marker_color=MINT))
+            fig_v.add_trace(go.Bar(name="CVaR 95% (%)", y=vr["short"], x=vr["cvar_95_daily_pct"].abs(), orientation="h", marker_color=CORAL))
             fig_v.update_layout(barmode="group", yaxis={"categoryorder": "total ascending"})
-            st.plotly_chart(style_fig(fig_v, "Top 12 Highest Tail-Risk Funds (VaR vs CVaR 95%)", height=430), width="stretch")
+            st.plotly_chart(clean_fig(fig_v, "Highest Tail-Risk Funds (Daily VaR vs CVaR 95%)", height=410), width="stretch")
+
         with c2:
-            hhi = data["hhi"].head(12).copy()
-            hhi["short"] = hhi["scheme_name"].str.split(" - ").str[0]
-            fig_hhi = px.bar(
-                hhi, x="hhi_score", y="short", orientation="h", color="concentration_level",
-                color_discrete_map={"Concentrated (>2500)": ROSE, "Moderate (1500-2500)": AMBER, "Diversified (<1500)": EMERALD},
-                hover_data=["top_sector", "top_sector_weight_pct"],
-            )
-            fig_hhi.add_vline(x=2500, line_dash="dash", line_color=ROSE, annotation_text="High Risk (2500)")
-            fig_hhi.update_layout(yaxis={"categoryorder": "total ascending"})
-            st.plotly_chart(style_fig(fig_hhi, "Sector Concentration Risk (HHI Score — Top 12)", height=430), width="stretch")
+            ret_df = data["returns"]
+            top3_codes = data["scorecard"].head(3)["amfi_code"].tolist()
+            fig_rs = go.Figure()
+            for col_c, c_code in zip([MINT, CHARCOAL, AMBER], top3_codes):
+                g = ret_df[ret_df["amfi_code"] == c_code].sort_values("date").copy()
+                rs = (g["daily_return"].rolling(90).mean() / g["daily_return"].rolling(90).std(ddof=1)) * np.sqrt(252)
+                nm = short_scheme(data["scorecard"].loc[data["scorecard"]["amfi_code"] == c_code, "scheme_name"].iloc[0])
+                fig_rs.add_trace(go.Scatter(x=g["date"], y=rs, name=nm, line=dict(color=col_c, width=1.8)))
+            fig_rs.add_hline(y=1.0, line_dash="dot", line_color="#94A3B8")
+            st.plotly_chart(clean_fig(fig_rs, "Rolling 90-Day Sharpe Ratio (Top 3 Funds)", height=410), width="stretch")
 
 
 if __name__ == "__main__":

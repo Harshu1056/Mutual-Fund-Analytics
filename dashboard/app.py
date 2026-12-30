@@ -274,15 +274,30 @@ def kpi_html(label: str, value: str, badge: str, positive: bool = True) -> str:
 
 def clean_fig(fig: go.Figure, title: str = "", height: int = 380) -> go.Figure:
     fig.update_layout(
-        title=dict(text=title, font=dict(size=14, color="#F3F4F6", family="Inter")) if title else None,
+        title=dict(
+            text=title,
+            x=0.02,
+            xanchor="left",
+            y=0.96,
+            yanchor="top",
+            font=dict(size=14, color="#F3F4F6", family="Inter"),
+        ) if title else None,
         template="plotly_dark",
         height=height,
-        margin=dict(l=16, r=16, t=44 if title else 16, b=16),
+        margin=dict(l=16, r=16, t=54 if title else 20, b=66),
         paper_bgcolor=CARD_BG,
         plot_bgcolor=CARD_BG,
         font=dict(color="#E5E7EB", family="Inter"),
         hoverlabel=dict(bgcolor="#0B0F14", bordercolor=MINT, font_color="#F9FAFB", font_size=12),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(color="#D1D5DB")),
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.16,
+            xanchor="center",
+            x=0.5,
+            font=dict(color="#D1D5DB", size=11),
+            bgcolor="rgba(0,0,0,0)",
+        ),
     )
     fig.update_xaxes(showgrid=False, linecolor=BORDER, tickfont=dict(color="#9CA3AF"))
     fig.update_yaxes(gridcolor="#222933", zerolinecolor=BORDER, tickfont=dict(color="#9CA3AF"))
@@ -626,7 +641,7 @@ def main() -> None:
             fig_v.add_trace(go.Bar(name="VaR 95% (%)", y=vr["short"], x=vr["var_95_daily_pct"].abs(), orientation="h", marker_color=MINT))
             fig_v.add_trace(go.Bar(name="CVaR 95% (%)", y=vr["short"], x=vr["cvar_95_daily_pct"].abs(), orientation="h", marker_color=CORAL))
             fig_v.update_layout(barmode="group", yaxis={"categoryorder": "total ascending"})
-            st.plotly_chart(clean_fig(fig_v, "Highest Tail-Risk Funds (Daily VaR vs CVaR 95%)", height=410), width="stretch")
+            st.plotly_chart(clean_fig(fig_v, "Highest Tail-Risk Funds (Daily VaR vs CVaR 95%)", height=450), width="stretch")
 
         with c2:
             ret_df = data["returns"]
@@ -638,7 +653,9 @@ def main() -> None:
                 nm = short_scheme(data["scorecard"].loc[data["scorecard"]["amfi_code"] == c_code, "scheme_name"].iloc[0])
                 fig_rs.add_trace(go.Scatter(x=g["date"], y=rs, name=nm, line=dict(color=col_c, width=1.8)))
             fig_rs.add_hline(y=1.0, line_dash="dot", line_color="#94A3B8")
-            st.plotly_chart(clean_fig(fig_rs, "Rolling 90-Day Sharpe Ratio (Top 3 Funds)", height=410), width="stretch")
+            fig_rs = clean_fig(fig_rs, "Rolling 90-Day Sharpe Ratio (Top 3 Funds)", height=450)
+            fig_rs.update_layout(margin=dict(l=16, r=16, t=56, b=88), legend=dict(y=-0.18))
+            st.plotly_chart(fig_rs, width="stretch")
 
 
 if __name__ == "__main__":

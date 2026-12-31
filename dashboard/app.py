@@ -1,14 +1,12 @@
-"""Bluestock MF — Option B Groww-Style Live Mutual Fund Analytics Dashboard.
+"""Bluestock MF — Interactive 4-Page Groww-Style Mutual Fund Analytics Dashboard.
 
-Clean, modern Indian fintech dashboard built with Streamlit + Plotly:
-  - Soft off-white canvas (#F7F9F8), pure white cards (#FFFFFF), hairline borders
-  - Iconic Mint Green (#00D09C) for growth/active states & Coral Red (#EB5B3C) for risk
-  - Top horizontal pill navigation tabs:
-      1. Explore Funds  (clickable Top Funds + live NAV chart with 1M/6M/1Y/3Y/ALL pills + Scorecard)
-      2. Industry & SIP (KPI ticker strip, AMC AUM bars + animated 2022→2025 race, SIP vs NIFTY 50, Folios)
-      3. Investors      (State volume, SIP/Lumpsum/Redemption donut, Age tickets, T30/B30 & KYC)
-      4. Holdings & HHI (Sector allocation, top holdings table, Sector HHI concentration check)
-      5. Risk & Picks   (Live Risk-Appetite Recommender, VaR/CVaR 95%, Rolling 90-day Sharpe)
+Clean, high-contrast dark fintech dashboard built with Streamlit + Plotly:
+  - Deep dark canvas (#0F1419), elevated cards (#161B22), Mint Green (#00D09C) & Coral Red (#EB5B3C)
+  - Exact 4-page layout matching the Bluestock capstone specification (≥ 2 interactive filters per page):
+      1. Industry Overview        (Year & AMC filters · KPIs, Animated AUM Race, Folios, Snapshot)
+      2. Fund Performance & Risk  (AMC, Category & Plan filters · Live NAV vs NIFTY 100, Scatter, Scorecard)
+      3. Investor Analytics       (State, Age Group & City Tier filters · State, Order Donut, Age, Volume)
+      4. SIP, Markets & Risk Lab  (Category & Risk Profile filters · Dual-Axis SIP, Heatmap, Top 5, Holdings/HHI, VaR & Recommender)
 
 Run:
     streamlit run dashboard/app.py
@@ -370,19 +368,73 @@ def main() -> None:
 
     st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
 
-    # Groww-style Pill Navigation Tabs
-    tab_explore, tab_market, tab_inv, tab_hold, tab_risk = st.tabs([
-        "Explore Funds",
-        "Industry & SIP",
-        "Investors",
-        "Holdings & HHI",
-        "Risk & Picks",
+    # Exact 4-Page Pill Navigation Tabs (matches Bluestock capstone D5 spec)
+    tab_overview, tab_perf, tab_inv, tab_market_risk = st.tabs([
+        "1 · Industry Overview",
+        "2 · Fund Performance & Risk",
+        "3 · Investor Analytics",
+        "4 · SIP, Markets & Risk Lab",
     ])
 
     # -----------------------------------------------------------------------
-    # TAB 1: EXPLORE FUNDS (Signature Groww Layout)
+    # PAGE 1: INDUSTRY OVERVIEW (2+ Interactive Filters)
     # -----------------------------------------------------------------------
-    with tab_explore:
+    with tab_overview:
+        aum = data["aum"].copy()
+        aum["year"] = aum["date"].dt.year
+        fol = data["folios"].copy()
+
+        f1, f2 = st.columns([1, 1.4])
+        with f1:
+            all_years = sorted(aum["year"].unique().tolist())
+            sel_years = st.multiselect("Year", all_years, default=[], placeholder="All Years (2022–2025)", key="ov_yr")
+        with f2:
+            all_amcs = sorted(aum["fund_house"].unique().tolist())
+            sel_amcs = st.multiselect("Fund House (AMC)", all_amcs, default=[], placeholder="All 10 AMCs", key="ov_amc")
+
+        aum_f = aum.copy()
+        if sel_years:
+            aum_f = aum_f[aum_f["year"].isin(sel_years)]
+        if sel_amcs:
+            aum_f = aum_f[aum_f["fund_house"].isin(sel_amcs)]
+
+        if aum_f.empty:
+            st.warning("No AUM data matches those filters. Clear a filter to continue.")
+        else:
+            c1, c2 = st.columns([1.25, 1])
+            with c1:
+                aum_yr = aum_f.sort_values("date").groupby(["year", "fund_house"], as_index=False)["aum_lakh_crore"].last()
+                fig_race = px.bar(
+                    aum_yr, x="aum_lakh_crore", y="fund_house", orientation="h",
+                    animation_frame="year", range_x=[0, 14.5], text="aum_lakh_crore",
+                    color_discrete_sequence=[MINT],
+                    labels={"aum_lakh_crore": "AUM (₹ Lakh Crore)", "fund_house": ""},
+                )
+                fig_race.update_traces(texttemplate="₹%{text:.2f}L", textposition="outside")
+                fig_race.update_layout(yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(clean_fig(fig_race, "▶ AMC AUM Growth Race (2022 → 2025)", height=420), width="stretch")
+
+            with c2:
+                fig_fol = go.Figure()
+                fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["total_folios_crore"], name="Total Folios", fill="tozeroy", fillcolor="rgba(0,208,156,0.14)", line=dict(color=MINT, width=2.8)))
+                fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["equity_folios_crore"], name="Equity", line=dict(color="#93C5FD", width=1.8)))
+                fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["debt_folios_crore"], name="Debt", line=dict(color="#94A3B8", width=1.6, dash="dot")))
+                st.plotly_chart(clean_fig(fig_fol, "Industry Folio Growth (13.26 → 26.12 Cr)", height=420), width="stretch")
+
+            latest_dt = aum_f["date"].max()
+            snap = aum_f[aum_f["date"] == latest_dt].sort_values("aum_lakh_crore", ascending=True)
+            fig_snap = px.bar(
+                snap, x="aum_lakh_crore", y="fund_house", orientation="h", text="aum_lakh_crore",
+                color_discrete_sequence=[MINT],
+                labels={"aum_lakh_crore": "AUM (₹ Lakh Crore)", "fund_house": ""},
+            )
+            fig_snap.update_traces(texttemplate="₹%{text:.2f}L Cr", textposition="outside")
+            st.plotly_chart(clean_fig(fig_snap, f"AUM Snapshot by Fund House ({latest_dt.strftime('%b %Y')})", height=370), width="stretch")
+
+    # -----------------------------------------------------------------------
+    # PAGE 2: FUND PERFORMANCE & RISK (3 Interactive Filters)
+    # -----------------------------------------------------------------------
+    with tab_perf:
         sc = data["scorecard"].copy()
         nav = data["nav"]
         bm = data["bm"]
@@ -472,6 +524,16 @@ def main() -> None:
                 )
                 st.plotly_chart(clean_fig(fig_line, height=310), width="stretch")
 
+            # Return vs Risk Bubble Scatter
+            fig_sc = px.scatter(
+                sc_f, x="cagr_3yr_pct", y="ann_volatility_pct", size="aum_crore", color="category",
+                hover_name="scheme_name",
+                hover_data={"cagr_3yr_pct": ":.2f", "ann_volatility_pct": ":.2f", "sharpe_ratio": ":.2f", "composite_score": ":.1f", "aum_crore": ":,.0f"},
+                color_discrete_map={"Equity": MINT, "Debt": "#60A5FA"},
+                labels={"cagr_3yr_pct": "3Y CAGR (%)", "ann_volatility_pct": "Annualized Volatility (%)"},
+            )
+            st.plotly_chart(clean_fig(fig_sc, "3Y Return vs Annualized Risk (Bubble Size = Scheme AUM)", height=380), width="stretch")
+
             st.markdown("##### All Filtered Schemes — Composite Scorecard (0–100)")
             st.dataframe(
                 sc_f[["overall_rank", "scheme_name", "sub_category", "plan", "cagr_3yr_pct", "sharpe_ratio", "alpha_annual_pct", "expense_ratio_pct", "max_drawdown_pct", "composite_score"]],
@@ -486,51 +548,7 @@ def main() -> None:
             )
 
     # -----------------------------------------------------------------------
-    # TAB 2: INDUSTRY & SIP
-    # -----------------------------------------------------------------------
-    with tab_market:
-        aum = data["aum"].copy()
-        aum["year"] = aum["date"].dt.year
-        sip = data["sip"].copy()
-        bm = data["bm"].copy()
-        cat_flow = data["cat_flow"].copy()
-        fol = data["folios"].copy()
-
-        c1, c2 = st.columns([1.25, 1])
-        with c1:
-            aum_yr = aum.sort_values("date").groupby(["year", "fund_house"], as_index=False)["aum_lakh_crore"].last()
-            fig_race = px.bar(
-                aum_yr, x="aum_lakh_crore", y="fund_house", orientation="h",
-                animation_frame="year", range_x=[0, 14.5], text="aum_lakh_crore",
-                color_discrete_sequence=[MINT],
-                labels={"aum_lakh_crore": "AUM (₹ Lakh Crore)", "fund_house": ""},
-            )
-            fig_race.update_traces(texttemplate="₹%{text:.2f}L", textposition="outside")
-            fig_race.update_layout(yaxis={"categoryorder": "total ascending"})
-            st.plotly_chart(clean_fig(fig_race, "▶ AMC AUM Growth Race (2022 → 2025)", height=400), width="stretch")
-
-        with c2:
-            fig_fol = go.Figure()
-            fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["total_folios_crore"], name="Total Folios", fill="tozeroy", fillcolor="rgba(0,208,156,0.14)", line=dict(color=MINT, width=2.8)))
-            fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["equity_folios_crore"], name="Equity", line=dict(color="#93C5FD", width=1.8)))
-            fig_fol.add_trace(go.Scatter(x=fol["month"], y=fol["debt_folios_crore"], name="Debt", line=dict(color="#94A3B8", width=1.6, dash="dot")))
-            st.plotly_chart(clean_fig(fig_fol, "Industry Folio Growth (13.26 → 26.12 Cr)", height=400), width="stretch")
-
-        n50 = bm[bm["index_name"] == "NIFTY50"].copy()
-        n50["month"] = n50["date"].dt.strftime("%Y-%m")
-        merged = sip.merge(n50.groupby("month", as_index=False)["close_value"].mean(), on="month", how="left")
-        fig_dual = go.Figure()
-        fig_dual.add_trace(go.Bar(x=merged["month"], y=merged["sip_inflow_crore"], name="SIP Inflow (₹ Cr)", marker_color=MINT))
-        fig_dual.add_trace(go.Scatter(x=merged["month"], y=merged["close_value"], name="NIFTY 50 Avg", yaxis="y2", line=dict(color="#F9FAFB", width=2.2)))
-        fig_dual.update_layout(yaxis=dict(title="SIP Inflow (₹ Cr)"), yaxis2=dict(title="NIFTY 50", overlaying="y", side="right"))
-        st.plotly_chart(clean_fig(fig_dual, "Monthly SIP Inflows vs NIFTY 50 (Jan 2022 – Dec 2025)", height=360), width="stretch")
-
-        piv = cat_flow.pivot(index="category", columns="month", values="net_inflow_crore")
-        fig_h = px.imshow(piv, color_continuous_scale="Tealgrn", aspect="auto", labels=dict(color="₹ Cr"))
-        st.plotly_chart(clean_fig(fig_h, "Category Net Inflow Heatmap (FY 2024–25)", height=380), width="stretch")
-
-    # -----------------------------------------------------------------------
-    # TAB 3: INVESTORS
+    # PAGE 3: INVESTOR ANALYTICS (3 Interactive Filters)
     # -----------------------------------------------------------------------
     with tab_inv:
         tx = data["tx"].copy()
@@ -575,48 +593,60 @@ def main() -> None:
             st.plotly_chart(clean_fig(px.area(mv, x="ym", y="crore", markers=True, color_discrete_sequence=[MINT], labels={"crore": "Volume (₹ Cr)", "ym": ""}), "Monthly Transaction Volume (₹ Cr)"), width="stretch")
 
     # -----------------------------------------------------------------------
-    # TAB 4: HOLDINGS & SECTOR HHI
+    # PAGE 4: SIP, MARKET TRENDS, HOLDINGS & RISK LAB (2+ Interactive Filters)
     # -----------------------------------------------------------------------
-    with tab_hold:
+    with tab_market_risk:
+        sip = data["sip"].copy()
+        bm = data["bm"].copy()
+        cat_flow = data["cat_flow"].copy()
         holdings = data["holdings"]
         hhi = data["hhi"].copy()
 
-        c1, c2 = st.columns(2)
-        with c1:
-            sec = holdings.groupby("sector", as_index=False)["market_value_cr"].sum().sort_values("market_value_cr", ascending=True)
-            st.plotly_chart(clean_fig(px.bar(sec, x="market_value_cr", y="sector", orientation="h", color_discrete_sequence=[MINT], labels={"market_value_cr": "Value (₹ Cr)", "sector": ""}), "Equity Sector Exposure (₹ Cr · 34 Schemes)", height=420), width="stretch")
-        with c2:
-            h_top = hhi.head(12).copy()
-            h_top["short"] = h_top["scheme_name"].apply(short_scheme)
-            fig_hhi = px.bar(
-                h_top, x="hhi_score", y="short", orientation="h", color="concentration_level",
-                color_discrete_map={"Concentrated (>2500)": CORAL, "Moderate (1500-2500)": AMBER, "Diversified (<1500)": MINT},
-                labels={"hhi_score": "HHI Score", "short": ""},
+        f1, f2 = st.columns([1.4, 1])
+        with f1:
+            sel_flow_cats = st.multiselect(
+                "Fund Categories (Inflow Heatmap & Top 5)",
+                sorted(cat_flow["category"].unique()),
+                default=[],
+                placeholder="All 12 Categories",
+                key="mr_cats",
             )
-            fig_hhi.add_vline(x=2500, line_dash="dash", line_color=CORAL, annotation_text="High (2500)")
-            fig_hhi.update_layout(yaxis={"categoryorder": "total ascending"})
-            st.plotly_chart(clean_fig(fig_hhi, "Sector Concentration Risk (HHI · Top 12)", height=420), width="stretch")
+        with f2:
+            risk_pick = st.radio(
+                "Risk Profile (Live Fund Picks)",
+                ["Low", "Moderate", "High"],
+                index=1,
+                horizontal=True,
+                key="mr_risk",
+            )
 
-        st.markdown("##### Top Equity Stock Holdings (Dec 2025)")
-        top_stocks = holdings.groupby(["stock_symbol", "stock_name", "sector"], as_index=False).agg(
-            schemes_holding=("amfi_code", "nunique"),
-            avg_weight_pct=("weight_pct", "mean"),
-            total_value_cr=("market_value_cr", "sum"),
-        ).sort_values("total_value_cr", ascending=False).head(12)
-        top_stocks["avg_weight_pct"] = top_stocks["avg_weight_pct"].round(2)
-        top_stocks["total_value_cr"] = top_stocks["total_value_cr"].round(2)
-        st.dataframe(top_stocks, width="stretch", hide_index=True)
+        cf = cat_flow if not sel_flow_cats else cat_flow[cat_flow["category"].isin(sel_flow_cats)]
 
-    # -----------------------------------------------------------------------
-    # TAB 5: RISK & LIVE RECOMMENDER
-    # -----------------------------------------------------------------------
-    with tab_risk:
+        # Dual-Axis SIP vs NIFTY 50
+        n50 = bm[bm["index_name"] == "NIFTY50"].copy()
+        n50["month"] = n50["date"].dt.strftime("%Y-%m")
+        merged = sip.merge(n50.groupby("month", as_index=False)["close_value"].mean(), on="month", how="left")
+        fig_dual = go.Figure()
+        fig_dual.add_trace(go.Bar(x=merged["month"], y=merged["sip_inflow_crore"], name="SIP Inflow (₹ Cr)", marker_color=MINT))
+        fig_dual.add_trace(go.Scatter(x=merged["month"], y=merged["close_value"], name="NIFTY 50 Avg", yaxis="y2", line=dict(color="#F9FAFB", width=2.2)))
+        fig_dual.update_layout(yaxis=dict(title="SIP Inflow (₹ Cr)"), yaxis2=dict(title="NIFTY 50", overlaying="y", side="right"))
+        st.plotly_chart(clean_fig(fig_dual, "Monthly SIP Inflows vs NIFTY 50 (Jan 2022 – Dec 2025)", height=360), width="stretch")
+
+        c1, c2 = st.columns([1.25, 1])
+        with c1:
+            piv = cf.pivot(index="category", columns="month", values="net_inflow_crore")
+            fig_h = px.imshow(piv, color_continuous_scale="Tealgrn", aspect="auto", labels=dict(color="₹ Cr"))
+            st.plotly_chart(clean_fig(fig_h, "Category Net Inflow Heatmap (FY 2024–25)", height=380), width="stretch")
+        with c2:
+            top5 = cf.groupby("category", as_index=False)["net_inflow_crore"].sum().sort_values("net_inflow_crore", ascending=False).head(5).sort_values("net_inflow_crore", ascending=True)
+            fig_t5 = px.bar(top5, x="net_inflow_crore", y="category", orientation="h", text="net_inflow_crore", color_discrete_sequence=[MINT], labels={"net_inflow_crore": "Net Inflow (₹ Cr)", "category": ""})
+            fig_t5.update_traces(texttemplate="₹%{text:,.0f}", textposition="outside")
+            st.plotly_chart(clean_fig(fig_t5, "Top Categories by FY25 Net Inflow (₹ Cr)", height=380), width="stretch")
+
         st.markdown("##### Top 3 Fund Picks by Risk Appetite")
-        risk_pick = st.radio("Choose Risk Profile", ["Low", "Moderate", "High"], index=1, horizontal=True, label_visibility="collapsed")
         recs = recommend_funds(risk_pick, top_n=3)
-
-        cols = st.columns(3)
-        for i, (col, (_, r)) in enumerate(zip(cols, recs.iterrows())):
+        rcols = st.columns(3)
+        for i, (col, (_, r)) in enumerate(zip(rcols, recs.iterrows())):
             col.markdown(
                 f"""
                 <div class="g-pick">
@@ -633,8 +663,8 @@ def main() -> None:
             )
 
         st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
-        c1, c2 = st.columns(2)
-        with c1:
+        c3, c4 = st.columns(2)
+        with c3:
             vr = data["var"].head(12).copy()
             vr["short"] = vr["scheme_name"].apply(short_scheme)
             fig_v = go.Figure()
@@ -643,7 +673,7 @@ def main() -> None:
             fig_v.update_layout(barmode="group", yaxis={"categoryorder": "total ascending"})
             st.plotly_chart(clean_fig(fig_v, "Highest Tail-Risk Funds (Daily VaR vs CVaR 95%)", height=450), width="stretch")
 
-        with c2:
+        with c4:
             ret_df = data["returns"]
             top3_codes = data["scorecard"].head(3)["amfi_code"].tolist()
             fig_rs = go.Figure()
@@ -656,6 +686,22 @@ def main() -> None:
             fig_rs = clean_fig(fig_rs, "Rolling 90-Day Sharpe Ratio (Top 3 Funds)", height=450)
             fig_rs.update_layout(margin=dict(l=16, r=16, t=56, b=88), legend=dict(y=-0.18))
             st.plotly_chart(fig_rs, width="stretch")
+
+        c5, c6 = st.columns(2)
+        with c5:
+            sec = holdings.groupby("sector", as_index=False)["market_value_cr"].sum().sort_values("market_value_cr", ascending=True)
+            st.plotly_chart(clean_fig(px.bar(sec, x="market_value_cr", y="sector", orientation="h", color_discrete_sequence=[MINT], labels={"market_value_cr": "Value (₹ Cr)", "sector": ""}), "Equity Sector Exposure (₹ Cr · 34 Schemes)", height=420), width="stretch")
+        with c6:
+            h_top = hhi.head(12).copy()
+            h_top["short"] = h_top["scheme_name"].apply(short_scheme)
+            fig_hhi = px.bar(
+                h_top, x="hhi_score", y="short", orientation="h", color="concentration_level",
+                color_discrete_map={"Concentrated (>2500)": CORAL, "Moderate (1500-2500)": AMBER, "Diversified (<1500)": MINT},
+                labels={"hhi_score": "HHI Score", "short": ""},
+            )
+            fig_hhi.add_vline(x=2500, line_dash="dash", line_color=CORAL, annotation_text="High (2500)")
+            fig_hhi.update_layout(yaxis={"categoryorder": "total ascending"})
+            st.plotly_chart(clean_fig(fig_hhi, "Sector Concentration Risk (HHI · Top 12)", height=420), width="stretch")
 
 
 if __name__ == "__main__":

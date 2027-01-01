@@ -1,6 +1,6 @@
 DAY 1 — DATA QUALITY SUMMARY REPORT
 Bluestock Fintech Mutual Fund Analytics Capstone
-Generated: 2026-12-28 15:52:41
+Generated: 2026-12-30 14:21:32
 ================================================================================
 Total datasets loaded : 10
 Total rows ingested   : 87,533
@@ -49,16 +49,3 @@ Master schemes in 01_fund_master.csv: 40
 [PASS] 08_investor_transactions.csv: 40 unique codes | missing_from_table=0 | unknown_codes=0
 [PASS (subset)] 09_portfolio_holdings.csv: 34 unique codes | missing_from_table=6 | unknown_codes=0
          Missing codes: 100025, 101208, 118636, 119120, 120507, 120844
-
-================================================================================
-LIVE mfapi.in API VERIFICATION (6 SCHEMES)
-================================================================================
-[OK] 125497 -> 3,234 rows (2013-11-18 to 2026-12-24) | Latest NAV=212.1983 | API Name='SBI SMALL CAP FUND - Direct Plan - Growth' (PDF label: HDFC Top 100 Direct)
-[OK] 119551 -> 3,377 rows (2013-01-02 to 2026-12-24) | Latest NAV=107.5772 | API Name='Aditya Birla Sun Life Banking & PSU Debt Fund - Direct Plan - IDCW-Re-investment' (PDF label: SBI Bluechip)
-[OK] 120503 -> 3,449 rows (2013-01-02 to 2026-12-24) | Latest NAV=118.0638 | API Name='Axis ELSS- Tax Saver Fund - Direct Plan - Growth Option' (PDF label: ICICI Bluechip)
-[OK] 118632 -> 3,440 rows (2013-01-02 to 2026-12-24) | Latest NAV=105.9344 | API Name='Nippon India Large Cap Fund - Direct Plan - Growth Option' (MATCHES PDF label)
-[OK] 119092 -> 3,706 rows (2012-12-31 to 2026-12-24) | Latest NAV=6408.2410 | API Name='HDFC Money Market Fund - Direct Plan - Growth Option' (PDF label: Axis Bluechip)
-[OK] 120841 -> 3,443 rows (2013-01-07 to 2026-12-24) | Latest NAV=237.9477 | API Name='Quant Mid Cap Fund - Direct Plan - Growth Option' (PDF label: Kotak Bluechip)
-
-Note: 5 of the 6 AMFI codes listed in the capstone brief map to different schemes
-on the live mfapi.in endpoint (only 118632 matches). Documented for transparency.
